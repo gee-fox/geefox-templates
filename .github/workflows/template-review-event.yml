@@ -1,0 +1,15 @@
+name: Template review event
+run-name: GeeFox review event PR ${{ github.event.pull_request.number }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed, reopened]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Template review state changed'

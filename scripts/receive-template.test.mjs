@@ -18,6 +18,8 @@ function fixture() {
   const owners = ["ann", "bob"];
   const refs = new Map();
   const pulls = [];
+  const comments = new Map();
+  const pullCommits = new Map();
   const writes = [];
   const treeEntry = (name, sha) => ({ path: name, sha, mode: "040000", type: "tree" });
   function blob(name, content) {
@@ -32,7 +34,7 @@ function fixture() {
     trees.set(login, [blob("manifest.json", JSON.stringify(manifest)), blob("workflow.gflow.json", JSON.stringify(workflow)), blob("README.md", login)]);
     trees.set(login + "-root", [treeEntry(".github", "untrusted-source"), treeEntry("templates", login + "-templates")]);
     trees.set(login + "-templates", [treeEntry(id, login)]);
-    return { number: i + 1, user: { login, type: "User", id: i + 2 }, title: "GeeFox template submission: " + digest,
+    return { number: i + 1, comments: 0, user: { login, type: "User", id: i + 2 }, title: "GeeFox template submission: " + digest,
       body: JSON.stringify({ protocol: "geefox-template-submission-v1", fingerprint: digest, commit: sourceSha, fork: login + "/templates" }) };
   });
   trees.set("main-root", [treeEntry("templates", "main-templates")]);
@@ -69,9 +71,14 @@ function fixture() {
       }
       if (endpoint === "/pulls") {
         const head = u.searchParams.get("head");
-        return pulls.filter((entry) => (!head || head === entry.head.repo.full_name.split("/")[0] + ":" + entry.head.ref) &&
+        return pulls.filter((entry) => (!head || head === (entry.head.label ?? entry.head.repo?.full_name?.split("/")[0] + ":" + entry.head.ref)) &&
           (u.searchParams.get("state") === "all" || entry.state === u.searchParams.get("state")));
       }
+      if (endpoint === "/issues") return issues;
+      if (/^\/issues\/\d+$/.test(endpoint)) return issues.find((issue) => issue.number === Number(endpoint.split("/").at(-1))) ?? missing();
+      if (/^\/issues\/\d+\/comments$/.test(endpoint)) return comments.get(Number(endpoint.split("/")[2])) ?? [];
+      if (/^\/pulls\/\d+\/commits$/.test(endpoint)) return pullCommits.get(Number(endpoint.split("/")[2])) ?? [];
+      if (/^\/pulls\/\d+$/.test(endpoint)) return pulls.find((pull) => pull.number === Number(endpoint.split("/").at(-1))) ?? missing();
       if (/^\/pulls\/\d+\/files$/.test(endpoint)) return [{ filename: "templates/" + id + "/workflow.gflow.json", status: "added" }];
       if (endpoint === "/commits") return [{ sha: upstreamSha }];
       if (endpoint === "/commits/" + upstreamSha + "/pulls") return pulls.filter((pr) => pr.merged_at);
@@ -118,8 +125,130 @@ function fixture() {
     }
     throw new Error("Unexpected: " + method + " " + path);
   }
-  return { repo, request, root, pulls, refs, writes, trees, commits, id, digest, issues, sourceSha, treeEntry, owners, blob, workflow };
+  return { repo, request, root, pulls, refs, writes, trees, commits, id, digest, issues, sourceSha, treeEntry, owners, blob, workflow,
+    comments, pullCommits };
 }
+
+function saveReceipt(f, issue, result, user = { id:41898282, login:"github-actions[bot]" }) {
+  const comments = f.comments.get(issue.number) ?? [];
+  comments.push({ user, body:"<!-- geefox-template-result-v1 -->\n" + JSON.stringify(result) });
+  f.comments.set(issue.number, comments);
+  issue.comments = comments.length;
+}
+
+test("closed, merged and reopened app PRs keep the winner and reject another account after cleanup and a changed head/body", async () => {
+  const f = fixture();
+  const appUser = { id:711, login:"review[bot]", type:"Bot" };
+  const app = { slug:"review", createPull: async (body) => {
+    const pull = await f.request(f.root + "/pulls", "POST", body);
+    pull.user = appUser;
+    return pull;
+  } };
+  const first = await receiveTemplate(f.request, f.repo, f.issues[0], { reviewApp:app });
+  saveReceipt(f, f.issues[0], first);
+  saveReceipt(f, f.issues[1], { ...first, winnerIssue:f.issues[1].number }, { id:74, login:"github-actions[bot]" });
+  f.refs.clear();
+  f.commits.delete(first.claimSha);
+  const pr = f.pulls[0];
+  pr.head.sha = "f".repeat(40);
+  pr.body = "GeeFox template submission #" + f.issues[1].number;
+  const writes = f.writes.length;
+  for (const [reviewState, duplicateState] of [["closed","closed"], ["merged","published"], ["open","duplicate"]]) {
+    pr.merged_at = reviewState === "merged" ? "2026-12-09" : null;
+    pr.state = reviewState === "open" ? "open" : "closed";
+    assert.deepEqual(await receiveTemplate(f.request, f.repo, f.issues[0]), { ...first, reviewState });
+    assert.deepEqual(await receiveTemplate(f.request, f.repo, f.issues[1]), {
+      state:duplicateState, prNumber:pr.number, url:first.url,
+    });
+    assert.equal(f.writes.length, writes);
+    assert.equal(f.refs.size, 0);
+  }
+});
+
+test("old personal fork claims survive a deleted fork and a newer PR head without trusting its edited body", async () => {
+  const f = fixture();
+  const claim = await receiveTemplate(f.request, f.repo, f.issues[0], { automaticPR:false });
+  const { claimSha, fingerprint, ...oldReceipt } = claim;
+  saveReceipt(f, f.issues[0], oldReceipt);
+  f.refs.clear();
+  f.commits.delete(claimSha);
+  const pr = {number:6, state:"closed", merged_at:"2026-12-09", user:f.issues[0].user,
+    body:"GeeFox template submission #2",
+    base:{ref:"main",repo:{full_name:f.repo}},head:{ref:"geefox-template-" + f.digest,
+      label:"ann:geefox-template-" + f.digest, repo:null, sha:"8".repeat(40)} };
+  f.pulls.push(pr);
+  f.pullCommits.set(pr.number, [{sha:f.sourceSha}, {sha:pr.head.sha}]);
+  const writes = f.writes.length;
+  const owned = await receiveTemplate(f.request, f.repo, f.issues[0]);
+  assert.deepEqual(owned, {state:"published", prNumber:6, url:"https://github.com/org/templates/pull/6", winnerIssue:1, fingerprint});
+  const other = await receiveTemplate(f.request, f.repo, f.issues[1]);
+  assert.equal(other.prNumber, 6);
+  assert.equal(other.winnerIssue, undefined);
+  assert.equal(f.writes.length, writes);
+});
+
+test("old bot-created review PR receipts work without new proof fields and an unrelated closure cannot claim ownership", async () => {
+  const f = fixture();
+  const first = await receiveTemplate(f.request, f.repo, f.issues[0]);
+  const old = {state:"created", prNumber:first.prNumber, url:first.url};
+  saveReceipt(f, f.issues[0], old);
+  saveReceipt(f, f.issues[1], {state:"closed", prNumber:first.prNumber, url:first.url});
+  f.pulls[0].state = "closed";
+  f.pulls[0].body = "GeeFox template submission #2";
+  f.pulls[0].head.sha = "e".repeat(40);
+  f.refs.clear();
+  const writes = f.writes.length;
+  const own = await receiveTemplate(f.request, f.repo, f.issues[0]);
+  assert.equal(own.winnerIssue,1);
+  assert.equal(own.claimSha,undefined);
+  assert.equal(own.state,"closed");
+  assert.equal((await receiveTemplate(f.request, f.repo, f.issues[1])).winnerIssue, undefined);
+  assert.equal(f.writes.length,writes);
+});
+
+test("a retry that read a claim just before cleanup still resolves the original terminal PR", async () => {
+  const f = fixture();
+  const first = await receiveTemplate(f.request, f.repo, f.issues[0]);
+  f.pulls[0].state = "closed";
+  let cleaned = false;
+  const request = async (path, method, body) => {
+    if (!cleaned && path === f.root + "/git/ref/heads/geefox-community-" + f.digest) {
+      const response = await f.request(path, method, body);
+      saveReceipt(f, f.issues[0], first);
+      f.refs.clear(); f.commits.delete(first.claimSha); cleaned = true;
+      return response;
+    }
+    return f.request(path, method, body);
+  };
+  const writes = f.writes.length;
+  assert.deepEqual(await receiveTemplate(request, f.repo, f.issues[0]), { ...first, state:"closed" });
+  assert.equal(f.writes.length, writes);
+});
+
+test("a prior fork PR finalized between scanning and claim creation removes only this caller's losing claim SHA", async () => {
+  const f = fixture();
+  const branch = "geefox-community-" + f.digest;
+  const request = async (path, method, body) => {
+    if (method === "POST" && path === f.root + "/git/refs" && body.ref === "refs/heads/" + branch) {
+      f.pulls.push({number:22, state:"closed", base:{ref:"main",repo:{full_name:f.repo}},
+        head:{ref:"geefox-template-" + f.digest, sha:f.sourceSha, repo:{full_name:"ann/templates"}}});
+    }
+    return f.request(path, method, body);
+  };
+  let deletions = 0;
+  const discardClaim = async (repo, refs) => {
+    assert.equal(repo, f.repo);
+    assert.deepEqual(refs, [{ref:"refs/heads/" + branch, sha:f.refs.get(branch)}]);
+    assert.equal(f.refs.delete(branch), true);
+    deletions++;
+  };
+  const result = await receiveTemplate(request, f.repo, f.issues[1], {discardClaim});
+  assert.equal(result.prNumber,22);
+  assert.equal(result.winnerIssue,undefined);
+  assert.equal(deletions,1);
+  assert.equal(f.pulls.length,1);
+  assert.equal(f.refs.size,0);
+});
 
 test("masked public fork reads can retry anonymously, including upstream cross-fork comparisons", async () => {
   const sha = "a".repeat(40);
@@ -329,7 +458,8 @@ test("reading an exact winner's PR created during a history scan preserves the w
     return f.request(path, method, body);
   };
   assert.deepEqual(await receiveTemplate(request, f.repo, f.issues[0]),
-    { state: "created", prNumber: 40, url: "https://github.com/org/templates/pull/40" });
+    { state: "created", prNumber: 40, url: "https://github.com/org/templates/pull/40", fingerprint: f.digest,
+      winnerIssue: 1, claimSha: f.refs.get("geefox-community-" + f.digest) });
   assert.equal(f.pulls.length, 1);
 });
 
@@ -366,7 +496,7 @@ test("only the same-repository review PR POST uses the dedicated app; winner rec
   } };
   const winner = await receiveTemplate(defaultRequest, f.repo, f.issues[0], { reviewApp });
   assert.deepEqual(winner, { state:"created", prNumber:40, url:"https://github.com/org/templates/pull/40",
-    winnerIssue:1, prAuthorId:741, reviewState:"open" });
+    winnerIssue:1, prAuthorId:741, reviewState:"open", fingerprint:f.digest, claimSha:f.refs.get("geefox-community-" + f.digest) });
   assert.equal(appCalls[0].head, "geefox-review-" + f.digest);
   assert.equal((await receiveTemplate(defaultRequest, f.repo, f.issues[1], { reviewApp })).state, "duplicate");
   f.pulls[0].state = "closed";
