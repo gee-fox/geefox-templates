@@ -1,0 +1,9 @@
+{
+  "id": "template-901346c9-8aef-429a-9a4f-a4a8d367c7a9",
+  "title": "动态名言与标签采集",
+  "description": "提取动态渲染页面中的名言、作者和标签。",
+  "category": "web-scraping",
+  "author": "ZzzYanSong",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.6"
+}
