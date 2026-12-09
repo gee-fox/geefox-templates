@@ -1,0 +1,10 @@
+{
+  "id": "template-32f555ef4c4d83bd56a2ba1613607c0ae68b7438719edcd50286f5a309f8511b",
+  "title": "Books to Scrape 图书目录自动翻页采集",
+  "description": "演示分页循环容器与多字段图书卡片结构化提取。",
+  "category": "web-scraping",
+  "author": "ZzzYanSong",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.6",
+  "icon": "icon.webp"
+}
