@@ -280,3 +280,71 @@ test("returns another author's open PR on an arbitrary legacy branch", async () 
     { state: "duplicate", prNumber: 9, url: "https://github.com/org/templates/pull/9" });
   assert.equal(f.writes.length, 0);
 });
+
+test("a legacy closed PR must contain the requested workflow even if its branch name matches", async () => {
+  for (const sameFlow of [true, false]) {
+    const f = fixture();
+    f.pulls.push({ number: 33, state: "closed", head: {
+      ref: "geefox-template-" + f.digest, sha: f.sourceSha, repo: { full_name: "ann/templates" },
+    } });
+    if (!sameFlow) {
+      f.trees.get("ann")[1] = f.blob("workflow.gflow.json", JSON.stringify({ ...f.workflow, nodes: [{ id: "different" }] }));
+    }
+    const result = await receiveTemplate(f.request, f.repo, f.issues[1]);
+    if (sameFlow) {
+      assert.deepEqual(result, { state: "closed", prNumber: 33, url: "https://github.com/org/templates/pull/33" });
+      assert.equal(f.writes.length, 0);
+    } else {
+      assert.equal(result.state, "created");
+      assert.notEqual(result.prNumber, 33);
+    }
+  }
+});
+
+test("a waiting claim returns a template submitted manually in the meantime without opening another PR", async () => {
+  for (const state of ["published", "duplicate"]) {
+    const f = fixture();
+    await receiveTemplate(f.request, f.repo, f.issues[0], { automaticPR: false });
+    if (state === "published") f.trees.set("main-templates", [f.treeEntry("legacy-id", "bob")]);
+    f.pulls.push({ number: 34, state: state === "published" ? "closed" : "open", merged_at: state === "published" ? "2026-01-01" : null,
+      base: { ref: "main", repo: { full_name: f.repo } },
+      head: { ref: "manual-fix", sha: f.sourceSha, repo: { full_name: "bob/templates" } } });
+    const writes = f.writes.length;
+    assert.deepEqual(await receiveTemplate(f.request, f.repo, f.issues[0]),
+      { state, prNumber: 34, url: "https://github.com/org/templates/pull/34" });
+    assert.equal(f.writes.length, writes);
+  }
+});
+
+test("reading an exact winner's PR created during a history scan preserves the winner's receipt", async () => {
+  const f = fixture();
+  await receiveTemplate(f.request, f.repo, f.issues[0], { automaticPR: false });
+  let raced = false;
+  const request = async (path, method, body) => {
+    if (!raced && path.includes("/pulls?head=")) {
+      raced = true;
+      await f.request(f.root + "/pulls", "POST", { head: "ann:geefox-template-" + f.digest, base: "main" });
+      return [];
+    }
+    return f.request(path, method, body);
+  };
+  assert.deepEqual(await receiveTemplate(request, f.repo, f.issues[0]),
+    { state: "created", prNumber: 40, url: "https://github.com/org/templates/pull/40" });
+  assert.equal(f.pulls.length, 1);
+});
+
+test("the same issue retried during initial discovery still owns the PR", async () => {
+  const f = fixture();
+  let raced = false;
+  const request = async (path, method, body) => {
+    if (!raced && path === f.root + "/git/ref/heads/geefox-community-" + f.digest) {
+      raced = true;
+      await receiveTemplate(f.request, f.repo, f.issues[0]);
+      throw Object.assign(new Error("First lookup predates claim"), { status: 404 });
+    }
+    return f.request(path, method, body);
+  };
+  assert.equal((await receiveTemplate(request, f.repo, f.issues[0])).state, "created");
+  assert.equal((await receiveTemplate(f.request, f.repo, f.issues[1])).state, "duplicate");
+  assert.equal(f.pulls.length, 1);
+});
