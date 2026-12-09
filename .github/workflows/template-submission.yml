@@ -1,0 +1,41 @@
+name: Receive template submission
+
+on:
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Submission issue to process again
+        required: true
+        type: number
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  receive:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.issue.pull_request && startsWith(github.event.issue.title, 'GeeFox template submission:') &&
+      (github.event_name == 'issues' || (github.event.comment.user.id == github.event.issue.user.id &&
+      github.event.comment.body == '<!-- geefox-template-retry-v1 -->')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check and submit the template
+        run: node scripts/receive-template.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUBMISSION_ISSUE: ${{ github.event.issue.number || inputs.issue_number }}
+          AUTOMATIC_TEMPLATE_PRS: ${{ vars.GEEFOX_AUTOMATIC_TEMPLATE_PRS }}

@@ -1,0 +1,158 @@
+{
+  "version": "1.0",
+  "id": "wf_901346c9-8aef-429a-9a4f-a4a8d367c7a9",
+  "name": "动态名言与标签采集",
+  "description": "提取动态渲染页面中的名言、作者和标签。",
+  "inputs": [],
+  "stateSchema": [],
+  "nodes": [
+    {
+      "id": "q_start",
+      "slug": "start",
+      "type": "flow.start",
+      "label": "流程入口 (CloakBrowser)",
+      "position": {
+        "x": 60,
+        "y": 140
+      },
+      "parentId": null,
+      "disabled": false,
+      "config": {
+        "viewportWidth": 1440,
+        "viewportHeight": 900
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "jitterDelayMs": [
+          0,
+          0
+        ],
+        "onError": "fail"
+      }
+    },
+    {
+      "id": "q_nav",
+      "slug": "open_quotes",
+      "type": "page.navigate",
+      "label": "打开动态渲染页",
+      "position": {
+        "x": 340,
+        "y": 140
+      },
+      "parentId": null,
+      "disabled": false,
+      "config": {
+        "action": "goto",
+        "url": "https://quotes.toscrape.com/js/",
+        "waitUntil": "domcontentloaded"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "jitterDelayMs": [
+          0,
+          0
+        ],
+        "onError": "fail"
+      }
+    },
+    {
+      "id": "q_ext",
+      "slug": "extract_quotes",
+      "type": "extract.structured",
+      "label": "提取名言与作者",
+      "position": {
+        "x": 620,
+        "y": 140
+      },
+      "parentId": null,
+      "disabled": false,
+      "config": {
+        "mode": "list",
+        "fields": [
+          {
+            "name": "quote",
+            "selector": "span.text",
+            "type": "string",
+            "source": "innerText"
+          },
+          {
+            "name": "author",
+            "selector": "small.author",
+            "type": "string",
+            "source": "innerText"
+          }
+        ],
+        "containerLocator": {
+          "selector": "div.quote"
+        }
+      },
+      "policy": {
+        "timeoutMs": 20000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "jitterDelayMs": [
+          0,
+          0
+        ],
+        "onError": "fail"
+      }
+    },
+    {
+      "id": "q_emit",
+      "slug": "emit_quotes",
+      "type": "output.emit",
+      "label": "标准结果输出",
+      "position": {
+        "x": 900,
+        "y": 140
+      },
+      "parentId": null,
+      "disabled": false,
+      "config": {
+        "datasetName": "quotes_dataset",
+        "source": {
+          "$kind": "ref",
+          "path": "extract_quotes.items"
+        },
+        "exportFormat": "none"
+      },
+      "policy": {
+        "timeoutMs": 15000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "jitterDelayMs": [
+          0,
+          0
+        ],
+        "onError": "fail"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "qe1",
+      "source": "q_start",
+      "target": "q_nav",
+      "sourceHandle": "out",
+      "targetHandle": "in"
+    },
+    {
+      "id": "qe2",
+      "source": "q_nav",
+      "target": "q_ext",
+      "sourceHandle": "out",
+      "targetHandle": "in"
+    },
+    {
+      "id": "qe3",
+      "source": "q_ext",
+      "target": "q_emit",
+      "sourceHandle": "out",
+      "targetHandle": "in"
+    }
+  ]
+}

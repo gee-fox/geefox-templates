@@ -1,0 +1,31 @@
+name: Check template duplicates
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check duplicate workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compare workflows in the proposed merge
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git cat-file -e "$GITHUB_SHA^{commit}"
+          node scripts/check-workflow-duplicates.mjs "$GITHUB_SHA"
+      - name: Verify submission arbitration and manual review
+        if: github.event_name == 'workflow_dispatch'
+        run: node --test scripts/*.test.mjs
