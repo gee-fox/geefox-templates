@@ -39,6 +39,10 @@ GeeFox 按公开流程内容识别重复投稿。更换模板名称、简介、�
 
 受理结果以评论写回投稿 Issue，然后关闭 Issue。遇到临时错误，桌面端重试时会由投稿者在原 Issue 留下重试标记，工作流按原 Issue 和已有 PR 恢复。维护者也可在 **Actions → Receive template submission → Run workflow** 填入原 Issue 编号重新执行，或重新打开原 Issue。
 
+审核 PR 合并或关闭后，GitHub Actions 会核对原投稿记录，并清理模板仓库中对应的 `geefox-review-*` 审核分支和 `geefox-community-*` 查重认领分支。仍有打开的 PR 使用分支，或分支已有新提交时，工作流会保留它。投稿 Issue 和 PR 链接会继续用于「我的分享」和重复投稿检查。
+
+维护者可在 **Actions → Sync template review status → Run workflow** 输入 PR 编号。默认仅预览待删除分支，确认后可关闭 **dry_run** 再运行。此工作流的写入权限限于模板仓库。
+
 手工提交的 PR 也会查重。若整个 PR 只新增重复模板，机器人会留言指向已有投稿并关闭 PR。若还包含其他变更，机器人会标出重复模板，供作者移除后继续审核。
 
 使用仓库自带 `GITHUB_TOKEN` 创建 PR 时，有写权限的维护者需在 PR 页面点击 **Approve workflows to run** 才能启动其 PR 工作流。使用上述专用 App 创建 PR 时，GitHub 会直接触发原有查重工作流，模板仍由维护者审核合并。[GitHub 令牌触发工作流的说明](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
