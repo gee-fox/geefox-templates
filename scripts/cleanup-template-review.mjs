@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { githubAPI, pages } from "./receive-template.mjs";
 import { syncTemplateReview, trustedReceipt } from "./sync-template-review.mjs";
 import { deleteFromRepository } from "./template-ref-leases.mjs";
+import { isUpdateHead, reconcileUpdateReview, signedUpdateClaim } from "./template-updates.mjs";
 export { leasedDeleteArgs } from "./template-ref-leases.mjs";
 
 const headPattern = /^geefox-(review|template)-([a-f0-9]{64})$/;
@@ -84,6 +85,9 @@ export async function cleanupReview(request, repoName, number, { dryRun, remove 
   const skipped = (reason) => ({ number, action: "kept", reason, refs: [] });
   const root = await request(repo);
   const pull = await request(pullPath);
+  if (pull.number === number && isUpdateHead(pull.head?.ref)) {
+    return reconcileUpdateReview(request, repoName, root, pull, { dryRun, remove });
+  }
   const head = headPattern.exec(pull.head?.ref ?? "");
   if (!head || !positive(root.id) || pull.number !== number || pull.base?.repo?.id !== root.id || pull.base.ref !== root.default_branch ||
       !sha.test(pull.head.sha)) return skipped("not a managed template PR for the default branch");
@@ -144,13 +148,37 @@ export async function* unfinishedClaims(request, repoName) {
   for (const ref of claims) {
     const digest = claimPattern.exec(ref.ref)?.[1];
     if (!digest || !sha.test(ref.object?.sha)) continue;
-    const claim = claimFrom(await request(repo + "/commits/" + ref.object.sha), digest);
+    const commit = await request(repo + "/commits/" + ref.object.sha);
+    const update = signedUpdateClaim(commit);
+    const claim = update ?? claimFrom(commit, digest);
     if (!claim) continue;
     const community = claim.prSource === "community";
-    const head = community ? root.owner.login + ":geefox-review-" + digest : claim.owner + ":geefox-template-" + digest;
+    const head = update ? root.owner.login + ":geefox-update-" + update.templateId :
+      community ? root.owner.login + ":geefox-review-" + digest : claim.owner + ":geefox-template-" + digest;
     const query = new URLSearchParams({ state: "closed", base: root.default_branch, head });
     for await (const pull of pages(request, repo + "/pulls?" + query)) {
       if (positive(pull.number) && Date.parse(pull.closed_at) >= enabledFrom) yield pull.number;
+    }
+  }
+}
+
+async function* pendingReconciliation(request, repoName) {
+  yield* unfinishedClaims(request, repoName);
+  const repo = "/repos/" + repoName;
+  // GitHub itself can delete a merged update head before the review notification is delivered.
+  const recent = Date.now() - 48 * 3600 * 1000;
+  for await (const pull of pages(request, repo + "/pulls?state=closed&sort=updated&direction=desc")) {
+    if (Date.parse(pull.updated_at) < recent) break;
+    if (isUpdateHead(pull.head?.ref)) yield pull.number;
+  }
+  // Recover closed, unmerged metadata-only updates even after a longer Actions outage.
+  const root = await request(repo);
+  for (const ref of await request(repo + "/git/matching-refs/heads/geefox-update-")) {
+    const head = ref.ref.slice("refs/heads/".length);
+    if (!isUpdateHead(head)) continue;
+    const query = new URLSearchParams({ state: "closed", head: root.owner.login + ":" + head, base: root.default_branch });
+    for await (const pull of pages(request, repo + "/pulls?" + query)) {
+      if (pull.head?.sha === ref.object?.sha) yield pull.number;
     }
   }
 }
@@ -198,7 +226,7 @@ async function main() {
     if (!positive(number)) throw new Error("Invalid PR number");
     ids = [number];
   } else if (process.env.GITHUB_EVENT_NAME === "schedule") {
-    ids = unfinishedClaims(request, repo);
+    ids = pendingReconciliation(request, repo);
   } else {
     const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
     ids = eventCandidates(event);

@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
+  issues: read
 
 jobs:
   check:
@@ -25,7 +27,17 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_REF"
           git cat-file -e "$GITHUB_SHA^{commit}"
-          node scripts/check-workflow-duplicates.mjs "$GITHUB_SHA"
+          node scripts/check-workflow-duplicates.mjs "$GITHUB_SHA" "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      - name: Verify template updates belong to the original contributor
+        if: github.event_name == 'pull_request' && hashFiles('scripts/check-template-updates.mjs') != ''
+        run: node scripts/check-template-updates.mjs "$GITHUB_SHA" "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PULL_NUMBER: ${{ github.event.pull_request.number }}
+          PULL_HEAD: ${{ github.event.pull_request.head.ref }}
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Verify submission arbitration and manual review
         if: github.event_name == 'workflow_dispatch'
         run: node --test scripts/*.test.mjs

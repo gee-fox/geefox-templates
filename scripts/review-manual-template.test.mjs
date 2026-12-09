@@ -39,6 +39,8 @@ async function review({ mixed, published, moved, existingNotice, unique } = {}) 
     [upstream + "/commits/main", { commit: { tree: { sha: "base" } } }],
     [upstream + "/git/trees/base", { tree: [tree("templates", "templates")] }],
     [upstream + "/git/trees/templates", { tree: published ? [tree("template-" + digest, "content")] : [] }],
+    [upstream + "/git/trees/content", { tree: [blob] }],
+    [upstream + "/git/blobs/blob", { size: contents.length, encoding: "base64", content: contents.toString("base64") }],
     [upstream + "/commits", [{ sha: earlierHead }]],
     [upstream + "/commits/" + earlierHead + "/pulls", [mergedPull]],
     [fork + "/git/commits/" + head, { tree: { sha: "root" } }],
