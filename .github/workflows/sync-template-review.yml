@@ -1,0 +1,33 @@
+name: Sync template review status
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [closed, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  sync:
+    if: >-
+      github.event.pull_request.user.type == 'Bot' &&
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      startsWith(github.event.pull_request.head.ref, 'geefox-review-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: sync-template-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Update the original template submission
+        run: node scripts/sync-template-review.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PULL_NUMBER: ${{ github.event.pull_request.number }}

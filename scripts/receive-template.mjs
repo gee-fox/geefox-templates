@@ -188,7 +188,7 @@ export async function matchingOpenPR(request, repoName, branch, fingerprint, bef
   return null;
 }
 
-async function claimBranch(request, repo, branch, base, input, issue, submission, automaticPR) {
+async function claimBranch(request, repo, branch, base, input, issue, submission, automaticPR, reviewApp) {
   const refPath = repo + "/git/ref/heads/" + branch;
   const existing = await maybe(request, refPath);
   if (existing) return existing.object.sha;
@@ -203,6 +203,7 @@ async function claimBranch(request, repo, branch, base, input, issue, submission
     }));
     tree = (await request(repo + "/git/trees", "POST", { base_tree: tree, tree: entries })).sha;
     receipt.prSource = "community";
+    if (reviewApp) receipt.reviewAppSlug = reviewApp.slug;
   }
   const commit = await request(repo + "/git/commits", "POST", {
     message: "GeeFox template claim " + input.fingerprint + "\n\n" + JSON.stringify(receipt),
@@ -236,36 +237,38 @@ async function historicalSubmission(request, repoName, root, base, fingerprint) 
   return null;
 }
 
-export async function receiveTemplate(request, repoName, issue, { automaticPR = true } = {}) {
+export async function receiveTemplate(request, repoName, issue, { automaticPR = true, reviewApp } = {}) {
   const input = parseSubmission(issue);
   const repo = "/repos/" + repoName;
   const root = await request(repo);
   const branch = "geefox-community-" + input.fingerprint;
   const ref = await request(repo + "/git/ref/heads/" + encodeURIComponent(root.default_branch));
   const base = await request(repo + "/git/commits/" + ref.object.sha);
+  const resolveClaim = (sha, recheckBase) => claimResult(request, repoName, root, input.fingerprint, sha, issue.number,
+    { automaticPR, reviewApp, recheckBase });
   const claimed = await maybe(request, repo + "/git/ref/heads/" + branch);
-  if (claimed) return claimResult(request, repoName, root, input.fingerprint, claimed.object.sha, issue.number, automaticPR, base);
+  if (claimed) return resolveClaim(claimed.object.sha, base);
   const previous = await historicalSubmission(request, repoName, root, base, input.fingerprint);
   if (previous) {
     if (previous.state === "duplicate") {
       // A parallel run of this same issue may have claimed and opened the PR
       // after our initial ref lookup but before we saw its workflow.
       const raced = await maybe(request, repo + "/git/ref/heads/" + branch);
-      if (raced) return claimResult(request, repoName, root, input.fingerprint, raced.object.sha, issue.number, automaticPR, base);
+      if (raced) return resolveClaim(raced.object.sha, base);
     }
     return previous;
   }
   const submission = await validateSubmissionFiles(request, repo, root, base, input, issue);
-  const winner = await claimBranch(request, repo, branch, base, input, issue, submission, automaticPR);
-  return claimResult(request, repoName, root, input.fingerprint, winner, issue.number, automaticPR);
+  const winner = await claimBranch(request, repo, branch, base, input, issue, submission, automaticPR, reviewApp);
+  return resolveClaim(winner);
 }
 
-async function claimResult(request, repoName, root, fingerprint, sha, issueNumber, automaticPR, recheckBase) {
+async function claimResult(request, repoName, root, fingerprint, sha, issueNumber, { automaticPR, reviewApp, recheckBase }) {
   const repo = "/repos/" + repoName;
   const claim = await request(repo + "/git/commits/" + sha);
   const prefix = "GeeFox template claim " + fingerprint + "\n\n";
   requireValid(claim.message.startsWith(prefix));
-  const { winnerIssue, owner, commit, fork, title, prSource } = parse(claim.message.slice(prefix.length));
+  const { winnerIssue, owner, commit, fork, title, prSource, reviewAppSlug } = parse(claim.message.slice(prefix.length));
   requireValid(Number.isSafeInteger(winnerIssue) && winnerIssue > 0 && FORK.test(fork) &&
     typeof owner === "string" && fork.split("/")[0].toLowerCase() === owner.toLowerCase() && COMMIT.test(commit));
   const community = prSource === "community";
@@ -301,11 +304,12 @@ async function claimResult(request, repoName, root, fingerprint, sha, issueNumbe
       requireValid(headRef?.object?.sha === commit);
     }
     try {
-      pull = await request(repo + "/pulls", "POST", {
+      const payload = {
         title: "Add template: " + (title || fingerprint),
         body: "GeeFox template submission #" + winnerIssue + "\n\nSubmitted by @" + owner + "\n\nTemplate ID: template-" + fingerprint,
         head: community ? branch : head, base: root.default_branch,
-      });
+      };
+      pull = community && reviewApp ? await reviewApp.createPull(payload) : await request(repo + "/pulls", "POST", payload);
     } catch (error) {
       pull = await existing();
       if (!pull && error.status === 422) {
@@ -319,6 +323,13 @@ async function claimResult(request, repoName, root, fingerprint, sha, issueNumbe
   }
   if (pull) {
     const state = prState(pull);
+    const appAuthor = community && pull.user?.type === "Bot" && Number.isSafeInteger(pull.user.id) && pull.user.id > 0 &&
+      [reviewAppSlug, reviewApp?.slug].some((slug) => slug && pull.user.login === slug + "[bot]");
+    if (appAuthor && winnerIssue === issueNumber) {
+      // v1 clients use 'created' to recognize their own submission, then read the real PR state.
+      return { ...resultForPR(repoName, pull, "created"), winnerIssue, prAuthorId: pull.user.id,
+        reviewState: pull.merged_at ? "merged" : pull.state };
+    }
     return resultForPR(repoName, pull, state === "duplicate" && winnerIssue === issueNumber ? "created" : state);
   }
   return { state: "claimed", winnerIssue, owner, commit };
@@ -355,23 +366,39 @@ export function githubAPI(token, { repository = process.env.GITHUB_REPOSITORY, f
   };
 }
 
-async function main() {
-  const number = Number(process.env.SUBMISSION_ISSUE);
-  const repo = process.env.GITHUB_REPOSITORY;
+export function configuredReviewApp(repo, id, slug, token) {
+  if (!id) return undefined;
+  if (!/^[1-9]\d*$/.test(id) || !token || typeof slug !== "string" || !/^[a-z\d][a-z\d-]*$/i.test(slug))
+    throw Object.assign(new Error("Review app installation token unavailable"), { status: 403 });
+  const appRequest = githubAPI(token, { repository: repo });
+  return { slug, createPull: (body) => appRequest("/repos/" + repo + "/pulls", "POST", body) };
+}
+
+export async function processSubmissionIssue(request, repo, number, { automaticPR, appId, appSlug, appToken }) {
   requireValid(Number.isSafeInteger(number) && number > 0 && FORK.test(repo));
-  const request = githubAPI(process.env.GITHUB_TOKEN);
   const issuePath = "/repos/" + repo + "/issues/" + number;
   const issue = await request(issuePath);
+  requireValid(issue.number === number && !issue.pull_request && /^GeeFox template submission: [a-f0-9]{64}$/.test(issue.title));
   let result;
-  try { result = await receiveTemplate(request, repo, issue, { automaticPR: process.env.AUTOMATIC_TEMPLATE_PRS !== "false" }); }
+  try {
+    const reviewApp = configuredReviewApp(repo, appId, appSlug, appToken);
+    result = await receiveTemplate(request, repo, issue, { automaticPR, reviewApp });
+  }
   catch (error) {
     console.error(error.message);
     result = { state: "error", code: error.code === "invalid_submission" ? error.code :
-      error.status === 403 ? "github_permission" : "github_failed" };
-    process.exitCode = 1;
+      [401, 403].includes(error.status) ? "github_permission" : "github_failed" };
   }
   await request(issuePath + "/comments", "POST", { body: RESULT_MARKER + "\n" + JSON.stringify(result) });
   await request(issuePath, "PATCH", { state: "closed" });
+  return result;
+}
+
+async function main() {
+  const result = await processSubmissionIssue(githubAPI(process.env.GITHUB_TOKEN), process.env.GITHUB_REPOSITORY,
+    Number(process.env.SUBMISSION_ISSUE), { automaticPR: process.env.AUTOMATIC_TEMPLATE_PRS !== "false",
+      appId: process.env.REVIEW_APP_ID, appSlug: process.env.REVIEW_APP_SLUG, appToken: process.env.REVIEW_APP_TOKEN });
+  if (result.state === "error") process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

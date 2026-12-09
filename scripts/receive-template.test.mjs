@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { githubAPI, receiveTemplate } from "./receive-template.mjs";
+import { configuredReviewApp, githubAPI, processSubmissionIssue, receiveTemplate } from "./receive-template.mjs";
 import { workflowFingerprint } from "./workflow-fingerprint.mjs";
 
 function fixture() {
@@ -347,4 +347,79 @@ test("the same issue retried during initial discovery still owns the PR", async 
   assert.equal((await receiveTemplate(request, f.repo, f.issues[0])).state, "created");
   assert.equal((await receiveTemplate(f.request, f.repo, f.issues[1])).state, "duplicate");
   assert.equal(f.pulls.length, 1);
+});
+
+test("only the same-repository review PR POST uses the dedicated app; winner receipts keep their identity across PR state changes", async () => {
+  const f = fixture();
+  const slug = "example-template-review";
+  const user = { id: 741, type: "Bot", login: slug + "[bot]" };
+  const appCalls = [];
+  const defaultRequest = (path, method, body) => {
+    assert.ok(!(path === f.root + "/pulls" && method === "POST"), "review PR must use the app token");
+    return f.request(path, method, body);
+  };
+  const reviewApp = { slug, createPull: async (body) => {
+    appCalls.push(body);
+    const pr = await f.request(f.root + "/pulls", "POST", body);
+    pr.user = user;
+    return pr;
+  } };
+  const winner = await receiveTemplate(defaultRequest, f.repo, f.issues[0], { reviewApp });
+  assert.deepEqual(winner, { state:"created", prNumber:40, url:"https://github.com/org/templates/pull/40",
+    winnerIssue:1, prAuthorId:741, reviewState:"open" });
+  assert.equal(appCalls[0].head, "geefox-review-" + f.digest);
+  assert.equal((await receiveTemplate(defaultRequest, f.repo, f.issues[1], { reviewApp })).state, "duplicate");
+  f.pulls[0].state = "closed";
+  assert.deepEqual(await receiveTemplate(defaultRequest, f.repo, f.issues[0]), { ...winner, reviewState:"closed" });
+  f.pulls[0].merged_at = "2026-12-09";
+  assert.deepEqual(await receiveTemplate(defaultRequest, f.repo, f.issues[0]), { ...winner, reviewState:"merged" });
+  assert.equal((await receiveTemplate(defaultRequest, f.repo, f.issues[1])).state, "published");
+  assert.equal(appCalls.length, 1);
+});
+
+test("a configured app with missing or denied credentials never takes the repository token fallback", async () => {
+  const f = fixture();
+  assert.equal(configuredReviewApp(f.repo, "", "", ""), undefined);
+  assert.throws(() => configuredReviewApp(f.repo, "42", "example-app", ""), { status:403 });
+  assert.throws(() => configuredReviewApp(f.repo, "42", "", "fixture"), { status:403 });
+  const reviewApp = { slug:"example-app", createPull: async () => { throw Object.assign(new Error("Denied"), {status:403}); } };
+  await assert.rejects(receiveTemplate(f.request, f.repo, f.issues[0], { reviewApp }), {status:403});
+  assert.equal(f.pulls.length, 0);
+  assert.ok(!f.writes.some((write) => write.path === f.root + "/pulls"));
+});
+
+test("upgrading to a review app leaves older fork claims on the original authorization path", async () => {
+  const f = fixture();
+  await receiveTemplate(f.request, f.repo, f.issues[0], { automaticPR:false });
+  const reviewApp = { slug:"example-app", createPull: () => assert.fail("fork PR must not use review app credentials") };
+  const result = await receiveTemplate(f.request, f.repo, f.issues[0], { reviewApp });
+  assert.equal(result.state, "created");
+  assert.equal(result.prAuthorId, undefined);
+  assert.equal(f.pulls[0].head.repo.full_name, "ann/templates");
+});
+
+test("mint failures publish a signed permission receipt only on a real template submission issue", async () => {
+  const f = fixture();
+  const issue = f.issues[0];
+  const calls = [];
+  const path = f.root + "/issues/" + issue.number;
+  const request = async (endpoint, method = "GET", body) => {
+    calls.push([method, endpoint, body]);
+    if (method === "GET") return issue;
+    return {};
+  };
+  assert.deepEqual(await processSubmissionIssue(request, f.repo, issue.number, { appId:"42" }),
+    { state:"error", code:"github_permission" });
+  assert.deepEqual(calls.slice(1), [
+    ["POST", path + "/comments", { body:'<!-- geefox-template-result-v1 -->\n{"state":"error","code":"github_permission"}' }],
+    ["PATCH", path, {state:"closed"}],
+  ]);
+  for (const wrongTarget of [{ pull_request:{} }, { title:"Feature request" }]) {
+    const writes = [];
+    await assert.rejects(processSubmissionIssue(async (endpoint, method) => {
+      if (method) writes.push([endpoint, method]);
+      return { ...issue, ...wrongTarget };
+    }, f.repo, issue.number, {}), { code:"invalid_submission" });
+    assert.deepEqual(writes, []);
+  }
 });

@@ -20,22 +20,44 @@ permissions:
 jobs:
   receive:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (!github.event.issue.pull_request && startsWith(github.event.issue.title, 'GeeFox template submission:') &&
-      (github.event_name == 'issues' || (github.event.comment.user.id == github.event.issue.user.id &&
-      github.event.comment.body == '<!-- geefox-template-retry-v1 -->')))
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' ||
+       (!github.event.issue.pull_request && startsWith(github.event.issue.title, 'GeeFox template submission:') &&
+        (github.event_name == 'issues' || (github.event.comment.user.id == github.event.issue.user.id &&
+         github.event.comment.body == '<!-- geefox-template-retry-v1 -->'))))
+    environment:
+      name: geefox-template-review
+      deployment: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
+      - name: Authorize the template review app
+        id: review_app
+        if: vars.GEEFOX_REVIEW_APP_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.GEEFOX_REVIEW_APP_ID }}
+          private-key: ${{ secrets.GEEFOX_REVIEW_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
       - name: Check and submit the template
+        # Report an installation-token failure to the originating issue using GITHUB_TOKEN.
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node scripts/receive-template.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SUBMISSION_ISSUE: ${{ github.event.issue.number || inputs.issue_number }}
           AUTOMATIC_TEMPLATE_PRS: ${{ vars.GEEFOX_AUTOMATIC_TEMPLATE_PRS }}
+          REVIEW_APP_ID: ${{ vars.GEEFOX_REVIEW_APP_ID }}
+          REVIEW_APP_SLUG: ${{ steps.review_app.outputs.app-slug }}
+          REVIEW_APP_TOKEN: ${{ steps.review_app.outputs.token }}
