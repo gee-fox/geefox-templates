@@ -23,7 +23,15 @@ GeeFox 按公开流程内容识别重复投稿。更换模板名称、简介、�
 
 ## 桌面端投稿受理
 
-启用仓库的 Issues 和 GitHub Actions，将 `.github/workflows/template-submission.yml` 与 `scripts/` 内的受理程序一起合并到默认分支。若要由机器人直接创建 PR，在组织及仓库的 **Settings → Actions → General → Workflow permissions** 允许 **Allow GitHub Actions to create and approve pull requests**。工作流使用 GitHub 的短期令牌，在模板仓库写入受理记录和 Issue 评论。
+启用仓库的 Issues 和 GitHub Actions，将投稿工作流及 `scripts/` 内的受理程序合并到默认分支。工作流使用仓库的短期令牌核验模板、保存投稿记录，并以 GitHub Actions 机器人的身份向 Issue 写回结果。
+
+要让同仓审核 PR 自动运行现有必需检查，可安装专用 GitHub App。
+
+1. 创建组织的 GitHub App，仓库权限选 **Pull requests → Read and write**，保留默认的 **Metadata → Read-only**。将 App 仅安装到模板仓库，生成一把私钥。
+2. 在模板仓库 **Settings → Environments** 创建 `geefox-template-review`。其 **Deployment branches and tags** 选择 **Selected branches and tags**，添加类型为 **Branch** 的默认分支 `main`。在环境的 **Environment secrets** 中以 `GEEFOX_REVIEW_APP_PRIVATE_KEY` 保存完整 PEM 私钥。该环境只用于读取配置，投稿任务不创建部署记录。
+3. 在模板仓库 **Settings → Secrets and variables → Actions → Variables** 新建仓库变量 `GEEFOX_REVIEW_APP_ID`，填写该 App 的数字 **App ID**。完成环境和私钥配置后再启用此变量。
+
+受理程序只在默认分支运行，使用安装令牌创建新的同仓审核 PR。若签发安装令牌失败，会向投稿 Issue 写回权限错误，可在修复配置后重试。没有启用专用 App 时，由仓库自带的机器人创建审核 PR，此模式需要组织与仓库的 **Settings → Actions → General → Workflow permissions** 允许 **Allow GitHub Actions to create and approve pull requests**。
 
 用户从 GeeFox 投稿时，桌面端将模板快照保存在用户的公开 fork，并创建一条投稿 Issue。GitHub 确认收到后即可退出 GeeFox。受理程序核验作者、fork、流程指纹和完整差异，按指纹认领首位投稿者，并将已核验的模板文件复制到基于主仓库 `main` 的审核分支。机器人从该分支创建一份 PR，标明投稿者，随后在 Issue 中返回 PR 链接。重复投稿会收到已有 PR 的链接。已经上架的旧模板如果由直接提交加入，会返回模板目录链接。
 
@@ -33,4 +41,4 @@ GeeFox 按公开流程内容识别重复投稿。更换模板名称、简介、�
 
 手工提交的 PR 也会查重。若整个 PR 只新增重复模板，机器人会留言指向已有投稿并关闭 PR。若还包含其他变更，机器人会标出重复模板，供作者移除后继续审核。
 
-由 GitHub Actions 创建的 PR 可能需要有写权限的维护者在 PR 页面点击 **Approve workflows to run**，随后必需的查重检查才会运行。[GitHub 令牌触发工作流的说明](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+使用仓库自带 `GITHUB_TOKEN` 创建 PR 时，有写权限的维护者需在 PR 页面点击 **Approve workflows to run** 才能启动其 PR 工作流。使用上述专用 App 创建 PR 时，GitHub 会直接触发原有查重工作流，模板仍由维护者审核合并。[GitHub 令牌触发工作流的说明](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
