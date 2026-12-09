@@ -104,13 +104,14 @@ function fixture() {
         return {};
       }
       if (endpoint === "/pulls") {
-        const [author, ref] = body.head.split(":");
-        assert.ok(owners.includes(author));
-        assert.equal(ref, "geefox-template-" + digest);
+        const sameRepo = !body.head.includes(":");
+        const [author, ref] = sameRepo ? ["org", body.head] : body.head.split(":");
+        assert.ok(sameRepo || owners.includes(author));
+        assert.equal(ref, (sameRepo ? "geefox-review-" : "geefox-template-") + digest);
         assert.equal(body.base, "main");
         if (pulls.some((pr) => pr.state === "open" && pr.head.ref === ref && pr.head.repo.full_name === author + "/templates")) return clash();
         const pull = { number: pulls.length + 40, title: body.title, state: "open", base: { ref: "main", repo: { full_name: repo } },
-          head: { ref, sha: sourceSha, repo: { full_name: author + "/templates" } } };
+          head: { ref, sha: sameRepo ? refs.get(ref) : sourceSha, repo: { full_name: author + "/templates" } } };
         pulls.push(pull);
         return pull;
       }
@@ -185,14 +186,28 @@ test("bot finishes both authors with the same PR URL before publishing the resul
   assert.equal(f.pulls.length, 1);
   assert.deepEqual(results.map((result) => result.state).sort(), ["created", "duplicate"]);
   assert.equal(results[0].prNumber, results[1].prNumber);
+  assert.equal(f.pulls[0].head.repo.full_name, f.repo);
+  const claim = f.refs.get("geefox-community-" + f.digest);
+  assert.equal(f.refs.get("geefox-review-" + f.digest), claim);
+  const winningAuthor = f.issues[results.findIndex((r) => r.state === "created")].user.login;
+  assert.ok(f.writes.find((w) => w.path.endsWith("/pulls")).body.body.includes("Submitted by @" + winningAuthor));
+  for (const { body } of f.writes.filter((w) => w.path.endsWith("/git/trees"))) {
+    assert.equal(body.base_tree, "main-root");
+    assert.deepEqual(body.tree.map(e => e.path.split("/").pop()).sort(), ["README.md", "manifest.json", "workflow.gflow.json"]);
+    assert.ok(body.tree.every(e => e.mode === "100644"));
+  }
+  // A maintainer can update the review branch while the immutable claim still resolves.
+  f.refs.set("geefox-review-" + f.digest, "f".repeat(40));
+  assert.deepEqual(await Promise.all(f.issues.map(i => receiveTemplate(f.request, f.repo, i))), results);
 });
 
-test("when Actions cannot open a PR the winner creates the exact same PR; bot reuses it on a concurrent 422", async () => {
+test("older claims continue to use the winning user's fork after upgrading the receiver", async () => {
   const f = fixture();
   const blocked = async (path, method, body) => {
     if (method === "POST" && path.endsWith("/pulls")) throw Object.assign(new Error("Permission denied"), { status: 403 });
     return f.request(path, method, body);
   };
+  await receiveTemplate(f.request, f.repo, f.issues[0], { automaticPR: false });
   const claim = await receiveTemplate(blocked, f.repo, f.issues[0]);
   assert.equal(claim.state, "claimed");
   const race = async (path, method, body) => {
@@ -204,6 +219,22 @@ test("when Actions cannot open a PR the winner creates the exact same PR; bot re
   };
   const duplicate = await receiveTemplate(race, f.repo, f.issues[1]);
   assert.deepEqual(duplicate, { state: "duplicate", prNumber: 40, url: "https://github.com/org/templates/pull/40" });
+  assert.equal(f.pulls.length, 1);
+});
+
+test("a failed repository PR is retried without the desktop or access to the source fork", async () => {
+  const f = fixture();
+  const denied = async (path, method, body) => {
+    if (method === "POST" && path.endsWith("/pulls")) throw Object.assign(new Error("Denied"), { status: 403 });
+    return f.request(path, method, body);
+  };
+  await assert.rejects(receiveTemplate(denied, f.repo, f.issues[0]), { status: 403 });
+  const upstreamOnly = (path, method, body) => {
+    assert.ok(path.startsWith(f.root + "/") || path === f.root, "unexpected access to the author's fork");
+    return f.request(path, method, body);
+  };
+  const outcome = await receiveTemplate(upstreamOnly, f.repo, f.issues[0]);
+  assert.equal(outcome.state, "created");
   assert.equal(f.pulls.length, 1);
 });
 
