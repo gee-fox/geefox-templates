@@ -105,15 +105,14 @@ async function validateSubmissionFiles(request, repo, root, base, input, issue) 
   const icon = files.get("icon.webp");
   if (icon) requireValid(icon.length >= 16 && icon.toString("ascii", 0, 4) === "RIFF" &&
     icon.readUInt32LE(4) === icon.length - 8 && icon.toString("ascii", 8, 12) === "WEBP");
-  // The author opens the PR from this branch. Check the entire diff including
-  // changes outside the template's own directory.
+  // Validate the entire submitted diff before copying any data to the repository.
   const head = issue.user.login + ":geefox-template-" + input.fingerprint;
   const diff = await request(repo + "/compare/" + base.sha + "..." + encodeURIComponent(head) + "?per_page=1");
   const prefix = "templates/" + id + "/";
   requireValid(diff.ahead_by === 1 && diff.commits?.[0]?.sha === input.commit &&
     Array.isArray(diff.files) && diff.files.length === files.size && diff.files.every((file) =>
       file.status === "added" && file.filename.startsWith(prefix) && files.has(file.filename.slice(prefix.length))));
-  return manifest.title.replace(/\s+/g, " ");
+  return { title: manifest.title.replace(/\s+/g, " "), files };
 }
 
 function resultForPR(repoName, pr, state) {
@@ -152,40 +151,62 @@ export async function publishedTemplate(request, repoName, root, tree, fingerpri
   return null;
 }
 
+async function pullContainsWorkflow(request, repo, pull, fingerprint) {
+  if (!COMMIT.test(pull.head?.sha)) return false;
+  let path = pull.head.repo?.full_name ? "/repos/" + pull.head.repo.full_name : repo;
+  let commit;
+  for await (const file of pages(request, repo + "/pulls/" + pull.number + "/files")) {
+    const match = /^templates\/([a-z\d][a-z\d_-]{0,95})\/workflow\.gflow\.json$/i.exec(file.filename);
+    if (!match || file.status === "removed") continue;
+    if (!commit) {
+      commit = await maybe(request, path + "/git/commits/" + pull.head.sha);
+      if (!commit && path !== repo) {
+        path = repo;
+        commit = await maybe(request, repo + "/git/commits/" + pull.head.sha);
+      }
+      if (!commit) return false;
+    }
+    let workflow;
+    try {
+      const files = await directory(request, path, commit.tree.sha, ["templates", match[1]]);
+      const flow = files.find((entry) => entry.path === workflowFile && entry.mode === "100644" && entry.size <= limits[workflowFile]);
+      if (!flow) continue;
+      workflow = JSON.parse((await readBlob(request, path, flow, limits[workflowFile])).toString("utf8"));
+    }
+    catch (error) { if (error instanceof SyntaxError || error.code === "invalid_submission") continue; throw error; }
+    if (workflow?.version === "1.0" && Array.isArray(workflow.nodes) && Array.isArray(workflow.edges) &&
+        workflowFingerprint(workflow) === fingerprint) return true;
+  }
+  return false;
+}
+
 export async function matchingOpenPR(request, repoName, branch, fingerprint, beforeNumber = Infinity) {
   const repo = "/repos/" + repoName;
   for await (const pull of pages(request, repo + "/pulls?state=open&sort=created&direction=asc&base=" + encodeURIComponent(branch))) {
-    if (pull.number >= beforeNumber) continue;
-    if (!pull.head?.repo || !COMMIT.test(pull.head.sha)) continue;
-    for await (const file of pages(request, repo + "/pulls/" + pull.number + "/files")) {
-      const match = /^templates\/([a-z\d][a-z\d_-]{0,95})\/workflow\.gflow\.json$/i.exec(file.filename);
-      if (!match || file.status === "removed") continue;
-      const path = "/repos/" + pull.head.repo.full_name;
-      const commit = await maybe(request, path + "/git/commits/" + pull.head.sha);
-      if (!commit) continue;
-      let workflow;
-      try {
-        const files = await directory(request, path, commit.tree.sha, ["templates", match[1]]);
-        const flow = files.find((entry) => entry.path === workflowFile && entry.mode === "100644" && entry.size <= limits[workflowFile]);
-        if (!flow) continue;
-        workflow = JSON.parse((await readBlob(request, path, flow, limits[workflowFile])).toString("utf8"));
-      }
-      catch (error) { if (error instanceof SyntaxError || error.code === "invalid_submission") continue; throw error; }
-      if (workflow?.version === "1.0" && Array.isArray(workflow.nodes) && Array.isArray(workflow.edges) &&
-          workflowFingerprint(workflow) === fingerprint) return pull;
-    }
+    if (pull.number < beforeNumber && await pullContainsWorkflow(request, repo, pull, fingerprint)) return pull;
   }
   return null;
 }
 
-async function claimBranch(request, repo, branch, base, input, issue, title) {
+async function claimBranch(request, repo, branch, base, input, issue, submission, automaticPR) {
   const refPath = repo + "/git/ref/heads/" + branch;
   const existing = await maybe(request, refPath);
   if (existing) return existing.object.sha;
-  const receipt = { winnerIssue: issue.number, owner: issue.user.login, fork: input.fork, commit: input.commit, title };
+  const receipt = { winnerIssue: issue.number, owner: issue.user.login, fork: input.fork, commit: input.commit, title: submission.title };
+  let tree = base.tree.sha;
+  if (automaticPR) {
+    // Rebuild on the upstream tree using only allowlisted, validated bytes. The
+    // fork's tree, executables, symlinks and workflow definitions never enter this branch.
+    const entries = await Promise.all([...submission.files].map(async ([name, bytes]) => {
+      const blob = await request(repo + "/git/blobs", "POST", { encoding: "base64", content: bytes.toString("base64") });
+      return { path: "templates/template-" + input.fingerprint + "/" + name, mode: "100644", type: "blob", sha: blob.sha };
+    }));
+    tree = (await request(repo + "/git/trees", "POST", { base_tree: tree, tree: entries })).sha;
+    receipt.prSource = "community";
+  }
   const commit = await request(repo + "/git/commits", "POST", {
     message: "GeeFox template claim " + input.fingerprint + "\n\n" + JSON.stringify(receipt),
-    tree: base.tree.sha, parents: [base.sha],
+    tree, parents: [base.sha],
   });
   try {
     await request(repo + "/git/refs", "POST", { ref: "refs/heads/" + branch, sha: commit.sha });
@@ -201,6 +222,20 @@ async function claimBranch(request, repo, branch, base, input, issue, title) {
   }
 }
 
+async function historicalSubmission(request, repoName, root, base, fingerprint) {
+  const repo = "/repos/" + repoName;
+  const published = await publishedTemplate(request, repoName, root, base.tree.sha, fingerprint);
+  if (published) return published;
+  const open = await matchingOpenPR(request, repoName, root.default_branch, fingerprint);
+  if (open) return resultForPR(repoName, open, "duplicate");
+  // Older desktop releases used the contributor's head branch instead.
+  for await (const pull of pages(request, repo + "/pulls?state=closed&base=" + encodeURIComponent(root.default_branch))) {
+    if (pull.head?.ref === "geefox-template-" + fingerprint && await pullContainsWorkflow(request, repo, pull, fingerprint))
+      return resultForPR(repoName, pull, prState(pull));
+  }
+  return null;
+}
+
 export async function receiveTemplate(request, repoName, issue, { automaticPR = true } = {}) {
   const input = parseSubmission(issue);
   const repo = "/repos/" + repoName;
@@ -209,42 +244,67 @@ export async function receiveTemplate(request, repoName, issue, { automaticPR = 
   const ref = await request(repo + "/git/ref/heads/" + encodeURIComponent(root.default_branch));
   const base = await request(repo + "/git/commits/" + ref.object.sha);
   const claimed = await maybe(request, repo + "/git/ref/heads/" + branch);
-  if (claimed) return claimResult(request, repoName, root, input.fingerprint, claimed.object.sha, issue.number, automaticPR);
-  const published = await publishedTemplate(request, repoName, root, base.tree.sha, input.fingerprint);
-  if (published) return published;
-  const open = await matchingOpenPR(request, repoName, root.default_branch, input.fingerprint);
-  if (open) return resultForPR(repoName, open, "duplicate");
-  // Older desktop releases used the contributor's head branch instead.
-  for await (const pull of pages(request, repo + "/pulls?state=closed&base=" + encodeURIComponent(root.default_branch))) {
-    if (pull.head?.ref === "geefox-template-" + input.fingerprint) return resultForPR(repoName, pull, prState(pull));
+  if (claimed) return claimResult(request, repoName, root, input.fingerprint, claimed.object.sha, issue.number, automaticPR, base);
+  const previous = await historicalSubmission(request, repoName, root, base, input.fingerprint);
+  if (previous) {
+    if (previous.state === "duplicate") {
+      // A parallel run of this same issue may have claimed and opened the PR
+      // after our initial ref lookup but before we saw its workflow.
+      const raced = await maybe(request, repo + "/git/ref/heads/" + branch);
+      if (raced) return claimResult(request, repoName, root, input.fingerprint, raced.object.sha, issue.number, automaticPR, base);
+    }
+    return previous;
   }
-
-  const title = await validateSubmissionFiles(request, repo, root, base, input, issue);
-  const winner = await claimBranch(request, repo, branch, base, input, issue, title);
+  const submission = await validateSubmissionFiles(request, repo, root, base, input, issue);
+  const winner = await claimBranch(request, repo, branch, base, input, issue, submission, automaticPR);
   return claimResult(request, repoName, root, input.fingerprint, winner, issue.number, automaticPR);
 }
 
-async function claimResult(request, repoName, root, fingerprint, sha, issueNumber, automaticPR) {
+async function claimResult(request, repoName, root, fingerprint, sha, issueNumber, automaticPR, recheckBase) {
   const repo = "/repos/" + repoName;
   const claim = await request(repo + "/git/commits/" + sha);
   const prefix = "GeeFox template claim " + fingerprint + "\n\n";
   requireValid(claim.message.startsWith(prefix));
-  const { winnerIssue, owner, commit, fork, title } = parse(claim.message.slice(prefix.length));
+  const { winnerIssue, owner, commit, fork, title, prSource } = parse(claim.message.slice(prefix.length));
   requireValid(Number.isSafeInteger(winnerIssue) && winnerIssue > 0 && FORK.test(fork) &&
     typeof owner === "string" && fork.split("/")[0].toLowerCase() === owner.toLowerCase() && COMMIT.test(commit));
-  const branch = "geefox-template-" + fingerprint;
-  const head = owner + ":" + branch;
+  const community = prSource === "community";
+  const branch = (community ? "geefox-review-" : "geefox-template-") + fingerprint;
+  const head = (community ? repoName.split("/")[0] : owner) + ":" + branch;
   const query = new URLSearchParams({ head, base: root.default_branch, state: "all" });
   const existing = async () => (await request(repo + "/pulls?" + query))[0];
   let pull = await existing();
-  if (!pull && automaticPR) {
-    const headRef = await maybe(request, "/repos/" + fork + "/git/ref/heads/" + branch);
-    requireValid(headRef?.object?.sha === commit);
+  if (!pull && recheckBase) {
+    const previous = await historicalSubmission(request, repoName, root, recheckBase, fingerprint);
+    if (previous) {
+      // Another run can open this very claim's PR during the history lookup.
+      // Preserve its ownership even when the generic open-PR scan finds it.
+      pull = await existing();
+      if (!pull) return previous;
+    }
+  }
+  if (!pull && (community || automaticPR)) {
+    if (community) {
+      // The review ref can be updated or deleted after merging. Keep the
+      // original claim ref immutable so retries still identify the winner.
+      const refPath = repo + "/git/ref/heads/" + branch;
+      let ref = await maybe(request, refPath);
+      if (!ref) {
+        try { await request(repo + "/git/refs", "POST", { ref: "refs/heads/" + branch, sha }); }
+        catch (error) {
+          ref = await maybe(request, refPath);
+          if (ref?.object?.sha !== sha) throw error;
+        }
+      } else requireValid(ref.object?.sha === sha);
+    } else {
+      const headRef = await maybe(request, "/repos/" + fork + "/git/ref/heads/" + branch);
+      requireValid(headRef?.object?.sha === commit);
+    }
     try {
       pull = await request(repo + "/pulls", "POST", {
         title: "Add template: " + (title || fingerprint),
-        body: "GeeFox template submission #" + winnerIssue + "\n\nTemplate ID: template-" + fingerprint,
-        head, base: root.default_branch,
+        body: "GeeFox template submission #" + winnerIssue + "\n\nSubmitted by @" + owner + "\n\nTemplate ID: template-" + fingerprint,
+        head: community ? branch : head, base: root.default_branch,
       });
     } catch (error) {
       pull = await existing();
@@ -252,9 +312,9 @@ async function claimResult(request, repoName, root, fingerprint, sha, issueNumbe
         await sleep(750);
         pull = await existing();
       }
-      // If the repository or organization disallows bot PR creation, the
-      // winning author can create the same head/base PR from the desktop.
-      if (!pull && ![403, 404, 422].includes(error.status)) throw error;
+      // Only older claims can fall back to the submitting user's fork. A new
+      // claim always retries the same repository-owned head.
+      if (!pull && (community || ![403, 404, 422].includes(error.status))) throw error;
     }
   }
   if (pull) {

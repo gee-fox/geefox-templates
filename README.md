@@ -25,7 +25,9 @@ GeeFox 按公开流程内容识别重复投稿。更换模板名称、简介、�
 
 启用仓库的 Issues 和 GitHub Actions，将 `.github/workflows/template-submission.yml` 与 `scripts/` 内的受理程序一起合并到默认分支。若要由机器人直接创建 PR，在组织及仓库的 **Settings → Actions → General → Workflow permissions** 允许 **Allow GitHub Actions to create and approve pull requests**。工作流使用 GitHub 的短期令牌，在模板仓库写入受理记录和 Issue 评论。
 
-用户从 GeeFox 投稿时，桌面端将模板快照保存在用户的公开 fork，并创建一条投稿 Issue。受理程序核验作者、fork、流程指纹、文件及分支相对主分支的完整差异，再按指纹原子记录首位投稿人的 Issue、账户和提交。机器人优先尝试从这位投稿者的分支向主仓库创建 PR，并在 Issue 评论中返回 PR 链接。如果组织策略或 GitHub 的 fork 权限阻止机器人创建 PR，获准投稿的用户可在 GeeFox 内用自己的授权完成同一份 PR。获准者此时退出桌面端，可用原账号重新提交原稿继续。仓库变量 `GEEFOX_AUTOMATIC_TEMPLATE_PRS=false` 可显式选用桌面端创建。第二位投稿者会收到已有 PR 的链接。已经上架的旧模板如果由直接提交加入，会返回模板目录链接。
+用户从 GeeFox 投稿时，桌面端将模板快照保存在用户的公开 fork，并创建一条投稿 Issue。GitHub 确认收到后即可退出 GeeFox。受理程序核验作者、fork、流程指纹和完整差异，按指纹认领首位投稿者，并将已核验的模板文件复制到基于主仓库 `main` 的审核分支。机器人从该分支创建一份 PR，标明投稿者，随后在 Issue 中返回 PR 链接。重复投稿会收到已有 PR 的链接。已经上架的旧模板如果由直接提交加入，会返回模板目录链接。
+
+此前由用户 fork 创建的 PR 继续使用原投稿记录。仓库变量 `GEEFOX_AUTOMATIC_TEMPLATE_PRS=false` 可显式选用旧的桌面端创建方式。在该模式下，若机器人无法从个人 fork 创建 PR，投稿者可打开 GeeFox，使用原账号继续处理。
 
 受理结果以评论写回投稿 Issue，然后关闭 Issue。遇到临时错误，桌面端重试时会由投稿者在原 Issue 留下重试标记，工作流按原 Issue 和已有 PR 恢复。维护者也可在 **Actions → Receive template submission → Run workflow** 填入原 Issue 编号重新执行，或重新打开原 Issue。
 
