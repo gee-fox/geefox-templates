@@ -1,0 +1,9 @@
+{
+  "id": "template-b994d6beed6bb9cb740aff7334aa67f6aa448a70af013fb2335b45069db6d851",
+  "title": "360 Netlab Blog 最新10篇文章详情采集",
+  "description": "抓取 https://blog.netlab.360.com 首页最新 10 篇文章，逐条进入详情页采集标题、作者、发布时间、原文链接、摘要与正文全文。",
+  "category": "web-scraping",
+  "author": "ZzzYanSong",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.6"
+}
