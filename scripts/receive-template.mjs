@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { workflowFingerprint } from "./workflow-fingerprint.mjs";
 import { deleteFromRepository } from "./template-ref-leases.mjs";
+import { receiveTemplateUpdate, resolveCompetingUpdate, updateErrorCodes } from "./template-updates.mjs";
 
 const RESULT_MARKER = "<!-- geefox-template-result-v1 -->";
 const DIGEST = /^[a-f0-9]{64}$/;
@@ -136,14 +137,11 @@ export async function publishedTemplate(request, repoName, root, tree, fingerpri
   const dirs = await directory(request, repo, tree, ["templates"]);
   for (const entry of dirs) {
     if (entry.type !== "tree" || !TEMPLATE_ID.test(entry.path) || excludedIds.has(entry.path)) continue;
-    if (entry.path !== "template-" + fingerprint) {
-      if (/^template-[a-f0-9]{64}$/.test(entry.path)) continue;
-      const files = await directory(request, repo, entry.sha);
-      const flow = files.find((item) => item.path === workflowFile);
-      if (!flow) continue;
-      const parsed = parse((await readBlob(request, repo, flow, limits[workflowFile])).toString("utf8"));
-      if (workflowFingerprint(parsed) !== fingerprint) continue;
-    }
+    const files = await directory(request, repo, entry.sha);
+    const flow = files.find((item) => item.path === workflowFile);
+    if (!flow) continue;
+    const parsed = parse((await readBlob(request, repo, flow, limits[workflowFile])).toString("utf8"));
+    if (workflowFingerprint(parsed) !== fingerprint) continue;
     const file = "templates/" + entry.path + "/" + workflowFile;
     const query = new URLSearchParams({ sha: root.default_branch, path: file });
     for await (const commit of pages(request, repo + "/commits?" + query)) {
@@ -389,9 +387,12 @@ export async function receiveTemplate(request, repoName, issue, { automaticPR = 
   return result;
 }
 
-async function claimResult(request, repoName, root, fingerprint, sha, issueNumber, { automaticPR, reviewApp, recheckBase }) {
+export async function claimResult(request, repoName, root, fingerprint, sha, issueNumber, { automaticPR, reviewApp, recheckBase }) {
   const repo = "/repos/" + repoName;
   const claim = await request(repo + "/git/commits/" + sha);
+  if (claim.message.startsWith("GeeFox template update ")) {
+    return resolveCompetingUpdate(request, repoName, root, fingerprint, sha, reviewApp);
+  }
   const prefix = "GeeFox template claim " + fingerprint + "\n\n";
   requireValid(claim.message.startsWith(prefix));
   const { winnerIssue, owner, commit, fork, title, prSource, reviewAppSlug } = parse(claim.message.slice(prefix.length));
@@ -470,7 +471,7 @@ function canReadPublicly(path, repository) {
   if (!match || !repository) return false;
   const endpoint = match[2] ?? "";
   if (match[1].toLowerCase() === repository.toLowerCase()) {
-    return /^\/compare\/[a-f0-9]{40}\.\.\.[a-z\d-]+(?:%3a|:)geefox-template-[a-f0-9]{64}$/i.test(endpoint);
+    return /^\/compare\/[a-f0-9]{40}\.\.\.[a-z\d-]+(?:%3a|:)geefox-(?:template-[a-f0-9]{64}|update-source-[a-f0-9]{40})$/i.test(endpoint);
   }
   return endpoint === "" || /^\/git\/(?:trees|blobs|commits)\/[a-f0-9]{40}$/i.test(endpoint) ||
     /^\/git\/ref\/heads\/geefox-template-[a-f0-9]{64}$/i.test(endpoint);
@@ -508,15 +509,17 @@ export async function processSubmissionIssue(request, repo, number, { automaticP
   requireValid(Number.isSafeInteger(number) && number > 0 && FORK.test(repo));
   const issuePath = "/repos/" + repo + "/issues/" + number;
   const issue = await request(issuePath);
-  requireValid(issue.number === number && !issue.pull_request && /^GeeFox template submission: [a-f0-9]{64}$/.test(issue.title));
+  const update = /^GeeFox template update: [a-z\d][a-z\d_-]{0,95}$/i.test(issue.title);
+  requireValid(issue.number === number && !issue.pull_request && (update || /^GeeFox template submission: [a-f0-9]{64}$/.test(issue.title)));
   let result;
   try {
     const reviewApp = configuredReviewApp(repo, appId, appSlug, appToken);
-    result = await receiveTemplate(request, repo, issue, { automaticPR, reviewApp, discardClaim: deleteFromRepository });
+    const options = { automaticPR, reviewApp, discardClaim: deleteFromRepository };
+    result = update ? await receiveTemplateUpdate(request, repo, issue, options) : await receiveTemplate(request, repo, issue, options);
   }
   catch (error) {
     console.error(error.message);
-    result = { state: "error", code: error.code === "invalid_submission" ? error.code :
+    result = { state: "error", code: error.code === "invalid_submission" || update && updateErrorCodes.has(error.code) ? error.code :
       [401, 403].includes(error.status) ? "github_permission" : "github_failed" };
   }
   await request(issuePath + "/comments", "POST", { body: RESULT_MARKER + "\n" + JSON.stringify(result) });

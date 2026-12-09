@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const runGit = promisify(execFile);
-const managedRef = /^refs\/heads\/geefox-(community|review)-[a-f0-9]{64}$/;
+const managedRef = /^refs\/heads\/geefox-(?:(?:community|review)-[a-f0-9]{64}|update-[a-z0-9][a-z0-9_-]{0,95})$/i;
 
 export function leasedDeleteArgs(remote, refs) {
   if (!refs.length || refs.some((item) => !managedRef.test(item.ref) || !/^[a-f0-9]{40}$/.test(item.sha)))

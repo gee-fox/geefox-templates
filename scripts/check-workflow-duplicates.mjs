@@ -11,6 +11,9 @@ const files = [...modes.keys()].filter((file) => /^templates\/[a-z\d][a-z\d_-]{0
 // Match GeeFox Desktop's workflowFingerprint. Keep the graph's order and coordinates
 // because they can affect execution.
 const existing = new Map();
+const base = process.argv[3];
+const previousIds = base ? new Set(execFileSync("git", ["ls-tree", "-d", "-r", "--name-only", base, "--", "templates/"],
+  { encoding: "utf8" }).trim().split("\n").filter((path) => /^templates\/[^/]+$/.test(path)).map((path) => path.slice(10))) : null;
 let invalid = false;
 for (const [path, mode] of modes) {
   if (mode === "040000" && /^templates\/template-[a-f0-9]{64}$/i.test(path) &&
@@ -30,8 +33,13 @@ for (const file of files) {
   }
   const digest = workflowFingerprint(workflow);
   const templateId = file.split("/")[1];
-  if (/^template-[a-f0-9]{64}$/i.test(templateId) && templateId !== `template-${digest}`) {
-    console.error(`Workflow fingerprint mismatch: ${file} belongs in templates/template-${digest}/`);
+  const manifestPath = `templates/${templateId}/manifest.json`;
+  if (modes.get(manifestPath) !== "100644" || modes.get(file) !== "100644") throw new Error("Invalid regular template files in " + templateId);
+  const manifest = JSON.parse(execFileSync("git", ["show", commit + ":" + manifestPath], { encoding: "utf8", maxBuffer: 8192 }));
+  if (manifest.id !== templateId || (manifest.fingerprint !== undefined && manifest.fingerprint !== digest) ||
+      (/^template-[a-f0-9]{64}$/i.test(templateId) && templateId !== "template-" + digest &&
+       (manifest.fingerprint !== digest || previousIds && !previousIds.has(templateId)))) {
+    console.error(`Invalid template ID or workflow fingerprint in ${manifestPath}`);
     invalid = true;
   }
   const first = existing.get(digest);

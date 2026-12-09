@@ -6,6 +6,7 @@ on:
     paths:
       - "templates/**"
       - "scripts/publish-catalog.mjs"
+      - "scripts/template-owners.mjs"
       - ".github/workflows/publish-templates.yml"
   workflow_dispatch:
   schedule:
@@ -20,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
+      issues: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,6 +32,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Reuse verified first-publication authors
+        uses: actions/cache@v4
+        with:
+          path: .catalog-owners.json
+          key: template-publication-owners-v1-${{ hashFiles('templates/*/manifest.json') }}
+          restore-keys: template-publication-owners-v1-
       - name: Publish download assets and generate catalog
         run: node scripts/publish-catalog.mjs
         env:

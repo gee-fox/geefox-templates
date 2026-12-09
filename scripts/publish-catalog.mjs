@@ -1,6 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { workflowFingerprint } from "./workflow-fingerprint.mjs";
+import { githubAPI } from "./receive-template.mjs";
+import { resolveTemplateOwner } from "./template-owners.mjs";
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,95}$/i;
 const RELEASE_TAG = /^community-([a-z0-9][a-z0-9_-]{0,95})--[a-f0-9]{64}$/i;
@@ -43,14 +46,18 @@ function readTemplates() {
       if (parsed?.version !== "1.0" || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
         throw new Error(`Invalid workflow in ${directory}`);
       }
-      const publishedAt = git("log", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A",
-        "--no-patch", "--format=%cI", "--", manifestPath).split("\n").at(-1)?.trim();
+      const publication = git("log", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A",
+        "--no-patch", "--format=%H %cI", "--", manifestPath).split("\n").at(-1)?.trim();
+      const [firstCommit, publishedAt] = (publication ?? "").split(" ");
       if (!publishedAt || !Number.isFinite(Date.parse(publishedAt))) {
         throw new Error(`Could not find the first publication of ${id}. Check out the full Git history.`);
       }
       const digest = createHash("sha256").update(workflow).digest("hex");
       return {
-        manifest: { ...manifest, publishedAt },
+        manifest: { ...manifest, publishedAt,
+          updatedAt: git("log", "-1", "--first-parent", "--diff-merges=first-parent", "--format=%cI", "--", directory),
+          baseTree: git("rev-parse", "HEAD:" + directory), fingerprint: workflowFingerprint(parsed) },
+        firstCommit,
         workflow,
         digest,
         tag: `community-${id}--${digest}`,
@@ -129,6 +136,22 @@ if (!metadataOnly && (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository) || !
   throw new Error("Set GITHUB_REPOSITORY and GITHUB_TOKEN or use --metadata-only.");
 }
 const totals = metadataOnly ? null : await publishDownloadAssets(templates, repository, token, commit);
+if (!metadataOnly) {
+  const request = githubAPI(token, { repository });
+  const root = await request("/repos/" + repository);
+  const cachePath = ".catalog-owners.json";
+  const owners = existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, "utf8")) : {};
+  for (const { manifest, firstCommit } of templates) {
+    const cached = owners[manifest.id];
+    const id = cached?.firstCommit === firstCommit && Number.isSafeInteger(cached.ownerId) && cached.ownerId > 0
+      ? cached.ownerId : await resolveTemplateOwner(request, repository, root, manifest.id, commit, firstCommit);
+    if (id) {
+      manifest.ownerId = id;
+      owners[manifest.id] = { firstCommit, ownerId: id };
+    }
+  }
+  writeFileSync(cachePath, JSON.stringify(owners));
+}
 const catalog = templates.map(({ manifest, digest }) => ({
   ...manifest,
   ...(totals && { downloadCount: totals.get(manifest.id) ?? 0, workflowSha256: digest }),
