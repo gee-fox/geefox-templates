@@ -3,13 +3,22 @@ import { workflowFingerprint } from "./workflow-fingerprint.mjs";
 
 const revision = process.argv[2] ?? "HEAD";
 const commit = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${revision}^{commit}`], { encoding: "utf8" }).trim();
-const files = execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", commit, "--", "templates/"],
-  { encoding: "utf8" }).split("\0").filter((file) => /^templates\/[a-z\d][a-z\d_-]{0,95}\/workflow\.gflow\.json$/i.test(file));
+const entries = execFileSync("git", ["ls-tree", "-r", "-t", "-z", "--format=%(objectmode) %(path)", commit, "--", "templates/"],
+  { encoding: "utf8" }).split("\0").filter(Boolean);
+const modes = new Map(entries.map((entry) => [entry.slice(7), entry.slice(0, 6)]));
+const files = [...modes.keys()].filter((file) => /^templates\/[a-z\d][a-z\d_-]{0,95}\/workflow\.gflow\.json$/i.test(file));
 
 // Match GeeFox Desktop's workflowFingerprint. Keep the graph's order and coordinates
 // because they can affect execution.
 const existing = new Map();
 let invalid = false;
+for (const [path, mode] of modes) {
+  if (mode === "040000" && /^templates\/template-[a-f0-9]{64}$/i.test(path) &&
+      modes.get(path + "/workflow.gflow.json") !== "100644") {
+    console.error(`Missing regular workflow file: ${path}/workflow.gflow.json`);
+    invalid = true;
+  }
+}
 for (const file of files) {
   const workflow = JSON.parse(execFileSync("git", ["show", `${commit}:${file}`], {
     encoding: "utf8",
