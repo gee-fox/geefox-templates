@@ -1,0 +1,343 @@
+{
+  "id": "wf_885a25da15dc85482bdeeab838018672c850b700207e76f0e4dedff361cd743e",
+  "version": "1.0",
+  "name": "媒矿工厂 公众号 RSS(XML) 抓取与结构化",
+  "description": "纯 HTTP 直取 GitHub raw 上的公众号 RSS XML（gh_ec27b24114a0，媒矿工厂），解析为结构化条目数据集，并额外输出原始 XML 文本。",
+  "inputs": [],
+  "stateSchema": [
+    {
+      "name": "items",
+      "type": "array",
+      "initialValue": []
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "slug": "start",
+      "type": "flow.start",
+      "packageDigest": null,
+      "label": "无浏览器高速入口",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "browserMode": "none",
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "userAgent": "",
+        "locale": "",
+        "timezoneId": "",
+        "fingerprintMode": "inherit",
+        "fingerprintSeed": "",
+        "fingerprintPlatform": "inherit",
+        "geoipMode": "inherit",
+        "webrtcMode": "inherit",
+        "viewportMode": "inherit",
+        "humanizePreset": "inherit",
+        "proxyMode": "inherit",
+        "proxyProfileId": "",
+        "syncProxyTimezone": false,
+        "blockResources": [],
+        "extraHeaders": [],
+        "cookiesJson": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "fetch_doc",
+      "slug": "fetch_doc",
+      "type": "net.http_request",
+      "packageDigest": null,
+      "label": "HTTP 获取 RSS XML",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "profileId": "",
+        "method": "GET",
+        "url": "https://raw.githubusercontent.com/osnsyc/Wechat-Scholar/main/channels/gh_ec27b24114a0.xml",
+        "queryParams": [],
+        "headers": [],
+        "bodyType": "none",
+        "jsonBody": "{}",
+        "formFields": [],
+        "rawBody": "",
+        "multipartFiles": [],
+        "inheritBrowserSession": false,
+        "proxyMode": "inherit",
+        "proxyProfileId": "",
+        "timeoutSeconds": 30,
+        "followRedirects": true,
+        "verifySsl": true,
+        "responseType": "text",
+        "jmespath": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 2,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "parse_doc",
+      "slug": "parse_doc",
+      "type": "doc.parse",
+      "packageDigest": null,
+      "label": "解析 RSS/XML 为结构化条目",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "sourceType": "text",
+        "content": {
+          "$kind": "ref",
+          "path": "fetch_doc.text"
+        },
+        "artifactId": "",
+        "format": "rss",
+        "itemSelector": "",
+        "selector": "",
+        "fields": [],
+        "sheetName": "",
+        "maxRows": 500
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "emit_items",
+      "slug": "emit_items",
+      "type": "output.emit",
+      "packageDigest": null,
+      "label": "输出结构化条目数据集",
+      "parentId": null,
+      "position": {
+        "x": 1120,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "source": {
+          "$kind": "ref",
+          "path": "parse_doc.items"
+        },
+        "datasetName": "rss_items",
+        "outputTargets": [
+          "local_db"
+        ],
+        "onTargetError": "fail_task",
+        "deliveryMode": "per_record",
+        "wrapEnvelope": true,
+        "kafkaTargetId": "",
+        "kafkaTopic": "",
+        "kafkaKeyField": "",
+        "rabbitmqTargetId": "",
+        "rabbitmqExchange": "",
+        "rabbitmqRoutingKey": "",
+        "rabbitmqQueue": "",
+        "redisTargetId": "",
+        "redisStreamKey": "",
+        "webhookTargetId": "",
+        "exportFormat": "none",
+        "exportPath": "",
+        "webhookUrl": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "collect_xml",
+      "slug": "collect_xml",
+      "type": "data.transform",
+      "packageDigest": null,
+      "label": "组装原始 XML 记录",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "operation": "composeObject",
+        "stateKey": "items",
+        "dedupeKey": "",
+        "inputValue": {
+          "$kind": "ref",
+          "path": "fetch_doc.text"
+        },
+        "fields": [
+          {
+            "key": "sourceUrl",
+            "value": "https://raw.githubusercontent.com/osnsyc/Wechat-Scholar/main/channels/gh_ec27b24114a0.xml"
+          },
+          {
+            "key": "contentType",
+            "value": "application/rss+xml"
+          },
+          {
+            "key": "itemCount",
+            "value": {
+              "$kind": "ref",
+              "path": "parse_doc.count"
+            }
+          },
+          {
+            "key": "xml",
+            "value": {
+              "$kind": "ref",
+              "path": "fetch_doc.text"
+            }
+          }
+        ],
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "emit_xml",
+      "slug": "emit_xml",
+      "type": "output.emit",
+      "packageDigest": null,
+      "label": "输出原始 XML 文本",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "source": {
+          "$kind": "ref",
+          "path": "collect_xml.value"
+        },
+        "datasetName": "rss_raw_xml",
+        "outputTargets": [
+          "local_db"
+        ],
+        "onTargetError": "fail_task",
+        "deliveryMode": "per_record",
+        "wrapEnvelope": true,
+        "kafkaTargetId": "",
+        "kafkaTopic": "",
+        "kafkaKeyField": "",
+        "rabbitmqTargetId": "",
+        "rabbitmqExchange": "",
+        "rabbitmqRoutingKey": "",
+        "rabbitmqQueue": "",
+        "redisTargetId": "",
+        "redisStreamKey": "",
+        "webhookTargetId": "",
+        "exportFormat": "none",
+        "exportPath": "",
+        "webhookUrl": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start_fetch_doc_out",
+      "source": "start",
+      "target": "fetch_doc",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_fetch_doc_parse_doc_out",
+      "source": "fetch_doc",
+      "target": "parse_doc",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_parse_doc_emit_items_out",
+      "source": "parse_doc",
+      "target": "emit_items",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_emit_items_collect_xml_out",
+      "source": "emit_items",
+      "target": "collect_xml",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_collect_xml_emit_xml_out",
+      "source": "collect_xml",
+      "target": "emit_xml",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "template-885a25da15dc85482bdeeab838018672c850b700207e76f0e4dedff361cd743e",
+  "title": "媒矿工厂 公众号 RSS(XML) 抓取与结构化",
+  "description": "纯 HTTP 直取 GitHub raw 上的公众号 RSS XML（gh_ec27b24114a0，媒矿工厂），解析为结构化条目数据集，并额外输出原始 XML 文本。",
+  "category": "web-scraping",
+  "author": "sikorskibeste-blip",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.6"
+}
