@@ -1,0 +1,725 @@
+{
+  "id": "wf_122b14d4df58431839c32b47ff8114d8bbecb50266c3f1bf556f536a6c26d176",
+  "version": "1.0",
+  "name": "淘宝搜索爬取详情页",
+  "description": "在淘宝搜索「手机」，抓取第一页全部商品（约 47 条）的 itemId、标题、价格、店铺与主图，再逐条打开详情页补全标题、价格、店铺评分、SKU 与详情页地址。",
+  "templateSetup": true,
+  "inputs": [],
+  "stateSchema": [
+    {
+      "name": "items",
+      "type": "array",
+      "initialValue": []
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "slug": "start",
+      "type": "flow.start",
+      "label": "流程入口与环境",
+      "position": {
+        "x": 64,
+        "y": 80
+      },
+      "config": {
+        "browserMode": "lazy",
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "userAgent": "",
+        "locale": "",
+        "timezoneId": "",
+        "fingerprintMode": "inherit",
+        "fingerprintSeed": "",
+        "fingerprintPlatform": "inherit",
+        "geoipMode": "inherit",
+        "webrtcMode": "inherit",
+        "viewportMode": "inherit",
+        "humanizePreset": "inherit",
+        "proxyMode": "inherit",
+        "proxyProfileId": "",
+        "syncProxyTimezone": false,
+        "proxyUrl": "",
+        "blockResources": [],
+        "extraHeaders": [],
+        "cookiesJson": ""
+      }
+    },
+    {
+      "id": "open_search",
+      "slug": "open_search",
+      "type": "page.navigate",
+      "packageDigest": null,
+      "label": "打开淘宝搜索「手机」",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "action": "goto",
+        "url": "https://s.taobao.com/search?q=%E6%89%8B%E6%9C%BA",
+        "waitUntil": "domcontentloaded",
+        "referer": "",
+        "captureResponsePattern": ""
+      },
+      "policy": {
+        "timeoutMs": 40000,
+        "retryCount": 2,
+        "retryBackoffMs": 2000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_list",
+      "slug": "wait_list",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "等待商品卡片渲染",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "selectorState",
+        "locator": {
+          "strategy": "css",
+          "selector": "#content_items_wrapper > div.tbpc-col > a[id^=\"item_id_\"]",
+          "nth": "first"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => document.readyState === 'complete'",
+        "pollingMs": 200,
+        "delayMs": 1000,
+        "jitterMs": 200
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 1,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "extract_list",
+      "slug": "extract_list",
+      "type": "extract.structured",
+      "packageDigest": null,
+      "label": "提取第一页 47 个商品卡片",
+      "parentId": null,
+      "position": {
+        "x": 1120,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "mode": "list",
+        "containerLocator": {
+          "nth": "all",
+          "selector": "#content_items_wrapper > div.tbpc-col",
+          "strategy": "css"
+        },
+        "limit": 0,
+        "skipEmptyRows": true,
+        "fields": [
+          {
+            "attribute": "data-spm-act-id",
+            "defaultValue": "",
+            "multiple": false,
+            "name": "itemId",
+            "selector": "a[id^=\"item_id_\"]",
+            "source": "attribute",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          },
+          {
+            "attribute": "title",
+            "defaultValue": "",
+            "multiple": false,
+            "name": "title",
+            "selector": "div[class*=\"title--\"]",
+            "source": "attribute",
+            "strategy": "css",
+            "transforms": [
+              "trim",
+              "collapseWhitespace"
+            ],
+            "type": "string"
+          },
+          {
+            "defaultValue": "",
+            "multiple": false,
+            "name": "price",
+            "selector": "div[class*=\"priceInt\"]",
+            "source": "innerText",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          },
+          {
+            "defaultValue": "",
+            "multiple": false,
+            "name": "sales",
+            "selector": "span[class*=\"realSales\"]",
+            "source": "innerText",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          },
+          {
+            "defaultValue": "",
+            "multiple": false,
+            "name": "shopName",
+            "selector": "a[class*=\"shopName--\"] span[class*=\"shopNameText\"]",
+            "source": "innerText",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          },
+          {
+            "attribute": "src",
+            "defaultValue": "",
+            "multiple": false,
+            "name": "image",
+            "selector": "img[class*=\"mainPic\"]",
+            "source": "attribute",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          }
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "card_loop",
+      "slug": "card_loop",
+      "type": "control.loop",
+      "packageDigest": null,
+      "label": "逐条遍历 47 个商品",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 290
+      },
+      "width": 1136,
+      "height": 613,
+      "disabled": false,
+      "config": {
+        "loopMode": "forEachData",
+        "items": {
+          "$kind": "ref",
+          "path": "extract_list.items"
+        },
+        "elementLocator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "all"
+        },
+        "nextPageLocator": {
+          "strategy": "css",
+          "selector": "a.next, button[aria-label*='下一页']",
+          "nth": "first"
+        },
+        "pageWaitMs": 1200,
+        "whileExpression": "",
+        "maxIterations": 47,
+        "concurrency": 1,
+        "collectFrom": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "safe_detail",
+      "slug": "safe_detail",
+      "type": "control.try_catch",
+      "packageDigest": null,
+      "label": "单条详情异常隔离",
+      "parentId": "card_loop",
+      "position": {
+        "x": 36,
+        "y": 62
+      },
+      "width": 1064,
+      "height": 517,
+      "disabled": false,
+      "config": {
+        "captureScreenshotOnError": false
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "detail_tab",
+      "slug": "detail_tab",
+      "type": "page.tab_scope",
+      "packageDigest": null,
+      "label": "新标签页打开商品详情",
+      "parentId": "safe_detail",
+      "position": {
+        "x": 36,
+        "y": 62
+      },
+      "width": 992,
+      "height": 421,
+      "disabled": false,
+      "config": {
+        "mode": "newTab",
+        "url": "https://detail.tmall.com/item.htm?id={{ $loop.item.itemId }}",
+        "triggerLocator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "first"
+        },
+        "waitUntil": "domcontentloaded",
+        "autoClose": true
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 1,
+        "retryBackoffMs": 1500,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": [
+          500,
+          1200
+        ]
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_detail",
+      "slug": "wait_detail",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "等待详情标题与价格渲染完成",
+      "parentId": "detail_tab",
+      "position": {
+        "x": 36,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "jsFunction",
+        "locator": {
+          "strategy": "css",
+          "selector": "div[class*=\"MainTitle\"] span[class*=\"mainTitle\"]",
+          "nth": "first"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => !!document.querySelector('div[class*=\"MainTitle\"] span[class*=\"mainTitle\"]') && !!document.querySelector('#tbpcDetail_SkuPanelRightWrap span[class*=\"text--Do8Zgb3q\"]')",
+        "pollingMs": 300,
+        "delayMs": 1000,
+        "jitterMs": 200
+      },
+      "policy": {
+        "timeoutMs": 20000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "read_detail",
+      "slug": "read_detail",
+      "type": "extract.structured",
+      "packageDigest": null,
+      "label": "提取详情标题/价格/店铺/SKU",
+      "parentId": "detail_tab",
+      "position": {
+        "x": 364,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "mode": "single",
+        "containerLocator": {
+          "strategy": "css",
+          "selector": "article, .item",
+          "nth": "all"
+        },
+        "limit": 0,
+        "skipEmptyRows": true,
+        "fields": [
+          {
+            "defaultValue": "",
+            "multiple": false,
+            "name": "detailTitle",
+            "selector": "div[class*=\"MainTitle\"] span[class*=\"mainTitle\"]",
+            "source": "innerText",
+            "strategy": "css",
+            "transforms": [
+              "trim",
+              "collapseWhitespace"
+            ],
+            "type": "string"
+          },
+          {
+            "defaultValue": "",
+            "multiple": false,
+            "name": "detailPrice",
+            "selector": "#tbpcDetail_SkuPanelRightWrap span[class*=\"text--Do8Zgb3q\"]",
+            "source": "innerText",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          },
+          {
+            "defaultValue": "",
+            "multiple": false,
+            "name": "detailShopName",
+            "selector": "#left-content-area span[class*=\"shopName--\"]",
+            "source": "innerText",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          },
+          {
+            "attribute": "src",
+            "defaultValue": "",
+            "multiple": false,
+            "name": "detailImage",
+            "selector": "img#mainPicImageEl",
+            "source": "attribute",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          },
+          {
+            "defaultValue": [],
+            "multiple": true,
+            "name": "skuOptions",
+            "selector": "#skuOptionsArea span[class*=\"valueItemText\"]",
+            "source": "innerText",
+            "strategy": "css",
+            "transforms": [
+              "trim"
+            ],
+            "type": "string"
+          }
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "compose_record",
+      "slug": "compose_record",
+      "type": "data.transform",
+      "packageDigest": null,
+      "label": "合并列表与详情字段",
+      "parentId": "detail_tab",
+      "position": {
+        "x": 692,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "operation": "composeObject",
+        "stateKey": "items",
+        "dedupeKey": "url",
+        "inputValue": {
+          "$kind": "ref",
+          "path": ""
+        },
+        "fields": [
+          {
+            "key": "itemId",
+            "value": "{{ $loop.item.itemId }}"
+          },
+          {
+            "key": "title",
+            "value": {
+              "$kind": "ref",
+              "path": "read_detail.detailTitle"
+            }
+          },
+          {
+            "key": "listTitle",
+            "value": "{{ $loop.item.title }}"
+          },
+          {
+            "key": "price",
+            "value": {
+              "$kind": "ref",
+              "path": "read_detail.detailPrice"
+            }
+          },
+          {
+            "key": "listPrice",
+            "value": "{{ $loop.item.price }}"
+          },
+          {
+            "key": "sales",
+            "value": "{{ $loop.item.sales }}"
+          },
+          {
+            "key": "shopName",
+            "value": {
+              "$kind": "ref",
+              "path": "read_detail.detailShopName"
+            }
+          },
+          {
+            "key": "skuOptions",
+            "value": {
+              "$kind": "ref",
+              "path": "read_detail.skuOptions"
+            }
+          },
+          {
+            "key": "image",
+            "value": {
+              "$kind": "ref",
+              "path": "read_detail.detailImage"
+            }
+          },
+          {
+            "key": "listShopName",
+            "value": "{{ $loop.item.shopName }}"
+          },
+          {
+            "key": "detailUrl",
+            "value": "https://detail.tmall.com/item.htm?id={{ $loop.item.itemId }}"
+          }
+        ],
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "collect_items",
+      "slug": "collect_items",
+      "type": "data.transform",
+      "packageDigest": null,
+      "label": "按 itemId 去重汇总",
+      "parentId": "detail_tab",
+      "position": {
+        "x": 36,
+        "y": 251
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "operation": "upsertState",
+        "stateKey": "items",
+        "dedupeKey": "itemId",
+        "inputValue": {
+          "$kind": "ref",
+          "path": "compose_record.value"
+        },
+        "fields": [],
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "emit",
+      "slug": "emit",
+      "type": "output.emit",
+      "packageDigest": null,
+      "label": "输出详情数据集",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 977
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "source": {
+          "$kind": "ref",
+          "path": "$state.items"
+        },
+        "datasetName": "taobao_phone_search_details",
+        "outputTargets": [
+          "local_db"
+        ],
+        "onTargetError": "fail_task",
+        "deliveryMode": "batch",
+        "wrapEnvelope": true,
+        "kafkaTargetId": "",
+        "kafkaTopic": "",
+        "kafkaKeyField": "",
+        "rabbitmqTargetId": "",
+        "rabbitmqExchange": "",
+        "rabbitmqRoutingKey": "",
+        "rabbitmqQueue": "",
+        "redisTargetId": "",
+        "redisStreamKey": "",
+        "webhookTargetId": "",
+        "exportFormat": "none",
+        "exportPath": "",
+        "webhookUrl": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start_open_search_out",
+      "source": "start",
+      "target": "open_search",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_open_search_wait_list_out",
+      "source": "open_search",
+      "target": "wait_list",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_list_extract_list_out",
+      "source": "wait_list",
+      "target": "extract_list",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_extract_list_card_loop_out",
+      "source": "extract_list",
+      "target": "card_loop",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_detail_read_detail_out",
+      "source": "wait_detail",
+      "target": "read_detail",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_read_detail_compose_record_out",
+      "source": "read_detail",
+      "target": "compose_record",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_compose_record_collect_items_out",
+      "source": "compose_record",
+      "target": "collect_items",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_card_loop_emit_out",
+      "source": "card_loop",
+      "target": "emit",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    }
+  ]
+}
