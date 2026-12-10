@@ -1,0 +1,10 @@
+{
+  "id": "template-a0392c5fbc3d8aea1834ea76b33f3c514558cd6faaac752a2660fd6dfb6e0698",
+  "title": "武汉58同城二手房列表抓取（前5页）",
+  "description": "抓取 https://wh.58.com/ershoufang 前 5 页二手房挂牌：标题、链接、户型、面积、朝向、楼层、建造年份、小区、地址、总价、单价、标签，并过滤掉穿插的新房广告卡片。",
+  "category": "web-scraping",
+  "author": "ZzzYanSong",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.7",
+  "icon": "icon.webp"
+}
