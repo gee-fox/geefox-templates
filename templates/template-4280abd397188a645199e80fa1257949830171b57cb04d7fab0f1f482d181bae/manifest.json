@@ -1,0 +1,10 @@
+{
+  "id": "template-4280abd397188a645199e80fa1257949830171b57cb04d7fab0f1f482d181bae",
+  "title": "Duskrise Cluster25 博客文章采集",
+  "description": "采集 https://www.duskrise.com/blog-di-cluster25/ 列表全部文章卡片，逐条进入详情页补全标题、作者/日期、完整正文与封面图，按 URL 去重后输出数据集。",
+  "category": "web-scraping",
+  "author": "ZzzYanSong",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.6",
+  "icon": "icon.webp"
+}
