@@ -1,0 +1,1331 @@
+{
+  "id": "wf_96e7ff4cad382447c7bd5842aecaacc621f7cbe2ea06d3cea72a2c7ba8044255",
+  "version": "1.0",
+  "name": "Coursera 荣誉准则勾选 + reCAPTCHA 分流",
+  "description": "打开 Coursera「Redeem Your Google AI Pro Trial」页面，勾选「我同意我会负责任地使用此 App。」复选框，随后点击 reCAPTCHA 复选框，通过 anchor 的 aria-checked 状态判断是「无感验证通过」（直接输出成功）还是「出现图片点选挑战」（截图题目区域交大模型识别后模拟点击并循环直至通过）。",
+  "templateSetup": true,
+  "inputs": [],
+  "stateSchema": [
+    {
+      "name": "items",
+      "type": "array",
+      "initialValue": []
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "slug": "start",
+      "type": "flow.start",
+      "packageDigest": null,
+      "label": "流程入口与环境",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "browserMode": "lazy",
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "userAgent": "",
+        "locale": "",
+        "timezoneId": "",
+        "fingerprintMode": "inherit",
+        "fingerprintSeed": "",
+        "fingerprintPlatform": "inherit",
+        "geoipMode": "inherit",
+        "webrtcMode": "inherit",
+        "viewportMode": "inherit",
+        "humanizePreset": "inherit",
+        "proxyMode": "inherit",
+        "proxyProfileId": "",
+        "syncProxyTimezone": false,
+        "proxyUrl": "",
+        "blockResources": [],
+        "extraHeaders": [],
+        "cookiesJson": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "open_page",
+      "slug": "open_page",
+      "type": "page.navigate",
+      "packageDigest": null,
+      "label": "打开 Google AI Pro 试用兑换页",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "action": "goto",
+        "url": "https://www.coursera.org/learn/google-ai-fundamentals/ungradedLti/Hp6Vt/redeem-your-google-ai-pro-trial",
+        "waitUntil": "domcontentloaded",
+        "referer": "",
+        "captureResponsePattern": ""
+      },
+      "policy": {
+        "timeoutMs": 60000,
+        "retryCount": 1,
+        "retryBackoffMs": 1500,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_agreement",
+      "slug": "wait_agreement",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "等待荣誉准则复选框渲染",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "selectorState",
+        "locator": {
+          "nth": "first",
+          "selector": "div[data-testid=\"agreement-checkbox\"] input[type=\"checkbox\"]",
+          "strategy": "css"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => document.readyState === 'complete'",
+        "pollingMs": 200,
+        "delayMs": 1000,
+        "jitterMs": 200
+      },
+      "policy": {
+        "timeoutMs": 45000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "click_agree",
+      "slug": "click_agree",
+      "type": "interact.click",
+      "packageDigest": null,
+      "label": "勾选「我同意我会负责任地使用此 App。」",
+      "parentId": null,
+      "position": {
+        "x": 1120,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "nth": "first",
+          "selector": "div[data-testid=\"agreement-checkbox\"] label.cds-checkboxAndRadio-label",
+          "strategy": "css"
+        },
+        "button": "left",
+        "clickCount": 1,
+        "modifiers": [],
+        "trial": false,
+        "scrollIntoView": true,
+        "force": false,
+        "dialogAction": "none",
+        "dialogPromptText": "",
+        "awaitResponsePattern": "",
+        "awaitNavigation": false,
+        "humanize": "inherit"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 1,
+        "retryBackoffMs": 800,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_anchor",
+      "slug": "wait_anchor",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "等待 reCAPTCHA 验证框出现",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "selectorState",
+        "locator": {
+          "strategy": "css",
+          "selector": "iframe[src*=\"recaptcha/enterprise/anchor\"]",
+          "nth": "first"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => document.readyState === 'complete'",
+        "pollingMs": 200,
+        "delayMs": 800,
+        "jitterMs": 200
+      },
+      "policy": {
+        "timeoutMs": 20000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "click_captcha",
+      "slug": "click_captcha",
+      "type": "interact.click",
+      "packageDigest": null,
+      "label": "点击 reCAPTCHA「我不是机器人」复选框",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "strategy": "css",
+          "selector": "#recaptcha-anchor",
+          "nth": "first",
+          "frameChain": [
+            "iframe[src*=\"recaptcha/enterprise/anchor\"]"
+          ]
+        },
+        "button": "left",
+        "clickCount": 1,
+        "modifiers": [],
+        "trial": false,
+        "scrollIntoView": true,
+        "force": false,
+        "dialogAction": "none",
+        "dialogPromptText": "",
+        "awaitResponsePattern": "",
+        "awaitNavigation": false,
+        "humanize": "inherit"
+      },
+      "policy": {
+        "timeoutMs": 20000,
+        "retryCount": 1,
+        "retryBackoffMs": 1500,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "captcha_loop",
+      "slug": "captcha_loop",
+      "type": "control.loop",
+      "packageDigest": null,
+      "label": "reCAPTCHA 验证轮次循环",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 500
+      },
+      "width": 992,
+      "height": 1335,
+      "disabled": false,
+      "config": {
+        "loopMode": "count",
+        "items": {
+          "$kind": "ref",
+          "path": ""
+        },
+        "elementLocator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "all"
+        },
+        "nextPageLocator": {
+          "strategy": "css",
+          "selector": "a.next, button[aria-label*='下一页']",
+          "nth": "first"
+        },
+        "pageWaitMs": 1200,
+        "whileExpression": "",
+        "maxIterations": 6,
+        "concurrency": 1,
+        "collectFrom": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "settle_wait",
+      "slug": "settle_wait",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "等待验证结果稳定（2.5s）",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 36,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "delay",
+        "locator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "first"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => document.readyState === 'complete'",
+        "pollingMs": 200,
+        "delayMs": 2500,
+        "jitterMs": 300
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "script_state",
+      "slug": "script_state",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "读取 token 长度与挑战面板可见性",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 364,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "browserJs",
+        "code": "async ({ args }) => {\n  const ta = document.getElementById('g-recaptcha-response');\n  const token = (ta && ta.value) ? ta.value : '';\n  const bframe = document.querySelector('iframe[src*=\"recaptcha/enterprise/bframe\"]');\n  let bframeVisible = false;\n  if (bframe) {\n    const st = window.getComputedStyle(bframe);\n    bframeVisible = st.display !== 'none' && st.visibility !== 'hidden' && bframe.offsetWidth > 50 && bframe.offsetHeight > 50;\n  }\n  const anchor = document.querySelector('iframe[src*=\"recaptcha/enterprise/anchor\"]');\n  return {\n    token_length: token.length,\n    bframe_visible: bframeVisible,\n    has_anchor_iframe: !!anchor\n  };\n}",
+        "args": [],
+        "declaredFields": [
+          "token_length",
+          "bframe_visible",
+          "has_anchor_iframe"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "pass_check",
+      "slug": "pass_check",
+      "type": "control.branch",
+      "packageDigest": null,
+      "label": "判断是否无感验证通过（token 就绪）",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 692,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "mode": "structured",
+        "left": {
+          "$kind": "ref",
+          "path": "script_state.token_length"
+        },
+        "operator": "gt",
+        "right": 50,
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "exit_pass",
+      "slug": "exit_pass",
+      "type": "control.loop_exit",
+      "packageDigest": null,
+      "label": "已通过验证，跳出循环",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 36,
+        "y": 251
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "exitMode": "break",
+        "reason": "reCAPTCHA token 已就绪，无需处理图片挑战"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "challenge_check",
+      "slug": "challenge_check",
+      "type": "control.branch",
+      "packageDigest": null,
+      "label": "判断是否弹出图片点选挑战",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 36,
+        "y": 427
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "mode": "structured",
+        "left": {
+          "$kind": "ref",
+          "path": "script_state.bframe_visible"
+        },
+        "operator": "eq",
+        "right": true,
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "read_prompt",
+      "slug": "read_prompt",
+      "type": "extract.scalar",
+      "packageDigest": null,
+      "label": "读取验证码题目文案",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 364,
+        "y": 339
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "target": "text",
+        "locator": {
+          "strategy": "css",
+          "selector": "div.rc-imageselect-desc-wrapper",
+          "nth": "first",
+          "frameChain": [
+            "iframe[src*=\"recaptcha/enterprise/bframe\"]"
+          ]
+        },
+        "attributeName": "href",
+        "storageKey": "",
+        "multiple": false,
+        "trim": true,
+        "outerHtml": false
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "shot_grid",
+      "slug": "shot_grid",
+      "type": "extract.media",
+      "packageDigest": null,
+      "label": "截图验证码题目与九宫格区域",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 692,
+        "y": 339
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "mediaType": "screenshot",
+        "locator": {
+          "strategy": "css",
+          "selector": "#rc-imageselect",
+          "nth": "first",
+          "frameChain": [
+            "iframe[src*=\"recaptcha/enterprise/bframe\"]"
+          ]
+        },
+        "url": "",
+        "fullPage": false,
+        "imageFormat": "png",
+        "quality": 90,
+        "pdfFormat": "A4",
+        "useBrowserFetch": false,
+        "filenameHint": "recaptcha_grid"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "llm_pick",
+      "slug": "llm_pick",
+      "type": "ai.llm",
+      "packageDigest": null,
+      "label": "大模型识别需点击的图片格子",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 36,
+        "y": 704
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "profileId": "prof_6331d75b",
+        "systemPrompt": "你是 reCAPTCHA 图片点选识别助手。根据题目要求与九宫格截图，逐个查看每格画面，只输出确实包含目标物体的格子编号。\n\n纪律：\n1. 格子数量完全由画面实际内容决定，可能是 0 个、1 个、2 个、3 个甚至更多，不存在固定数量。绝不为了凑数而选择不含目标的格子。\n2. 只要格子里能看到目标物体的任何一部分就应当选上；完全看不到的一律不选。\n3. 准确性优先于数量。宁可少选，也不要误选。\n4. 只输出严格 JSON，不要任何解释文字，不要 Markdown 代码块。",
+        "prompt": "这是一道 reCAPTCHA「请选择所有包含指定物体的图片」点选验证码截图。\n\n题目要求：请阅读截图中显示的文字作为判定依据（上下文输入数据里也一并提供了从页面读取到的题目文案，两者应一致）。\n\n格子编号规则：\n- 3x3（九个格子）：0=左上 1=中上 2=右上 3=左中 4=居中 5=右中 6=左下 7=中下 8=右下\n- 4x4（十六个格子）：从左到右、从上到下依次编号 0,1,2,...,15\n\n请逐行从左到右查看每一个格子，只把确实包含目标物体的格子编号放进 tiles，按升序排列。\n\n再次强调：正确的格子数量由画面决定，可能只有 1 个，也可能是 2 个、4 个或更多，也可能一个都没有。请严格按照实际看到的内容输出，不要固定返回三个编号，也不要为了凑满数量而误选。",
+        "inputData": {
+          "$kind": "ref",
+          "path": "read_prompt"
+        },
+        "imageArtifactIds": [
+          "{{ shot_grid.artifactId }}"
+        ],
+        "outputMode": "json",
+        "jsonSchema": "{\"type\":\"object\",\"properties\":{\"target\":{\"type\":\"string\",\"description\":\"题目要求选择的物体名称\"},\"tiles\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"description\":\"需要点击的格子编号，升序排列。数量由画面实际内容决定，可能是 0 个、1 个、2 个、3 个或更多，绝不为了凑数而多选\"}},\"required\":[\"target\",\"tiles\"]}",
+        "temperature": 0,
+        "maxTokens": 1024
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null,
+      "templateSetup": [
+        {
+          "key": "profileId",
+          "kind": "profile"
+        }
+      ]
+    },
+    {
+      "id": "retry_wait",
+      "slug": "retry_wait",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "暂未出现挑战，稍候再判定",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 364,
+        "y": 515
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "delay",
+        "locator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "first"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => document.readyState === 'complete'",
+        "pollingMs": 200,
+        "delayMs": 2000,
+        "jitterMs": 300
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_token",
+      "slug": "wait_token",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "确认 reCAPTCHA 验证通过（token 就绪）",
+      "parentId": null,
+      "position": {
+        "x": 1144,
+        "y": 1100
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "jsFunction",
+        "locator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "first"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => { const el = document.getElementById('g-recaptcha-response'); return !!(el && el.value && el.value.length > 50); }",
+        "pollingMs": 500,
+        "delayMs": 1000,
+        "jitterMs": 200
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "launch_tab",
+      "slug": "launch_tab",
+      "type": "page.tab_scope",
+      "packageDigest": null,
+      "label": "点击「启用应用程序」并捕获新窗口",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 1909
+      },
+      "width": 992,
+      "height": 232,
+      "disabled": false,
+      "config": {
+        "mode": "capturePopup",
+        "url": "",
+        "triggerLocator": {
+          "strategy": "css",
+          "selector": "form[data-testid=\"lti-launch-form\"] button",
+          "nth": "first"
+        },
+        "waitUntil": "domcontentloaded",
+        "autoClose": true
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_body",
+      "slug": "wait_body",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "等待兑换页正文渲染完成",
+      "parentId": "launch_tab",
+      "position": {
+        "x": 36,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "jsFunction",
+        "locator": {
+          "strategy": "css",
+          "selector": "body",
+          "nth": "first"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => !!(document.body && document.body.innerText && document.body.innerText.trim().length > 200)",
+        "pollingMs": 500,
+        "delayMs": 3000,
+        "jitterMs": 200
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "read_text",
+      "slug": "read_text",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "读取兑换页全部文字内容",
+      "parentId": "launch_tab",
+      "position": {
+        "x": 364,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "browserJs",
+        "code": "async ({ args }) => {\n  const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();\n  const root = document.querySelector('main') || document.body;\n  const blocks = Array.from(root.querySelectorAll('h1,h2,h3,h4,p,li,button,a,span,div'))\n    .map((el) => norm(el.innerText))\n    .filter((t) => t.length > 1 && t.length < 400);\n  const seen = new Set();\n  const uniq = [];\n  for (const t of blocks) { if (!seen.has(t)) { seen.add(t); uniq.push(t); } }\n  const headings = Array.from(root.querySelectorAll('h1,h2,h3,h4')).map((el) => norm(el.innerText)).filter((t) => t.length > 0);\n  return {\n    title: norm(document.title),\n    url: location.href,\n    heading: headings[0] || '',\n    paragraph_count: uniq.length,\n    main_text: uniq.join('\\n').slice(0, 8000),\n    full_text: norm(root.innerText).slice(0, 12000)\n  };\n}",
+        "args": [],
+        "declaredFields": [
+          "title",
+          "url",
+          "heading",
+          "paragraph_count",
+          "main_text",
+          "full_text"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "save_text",
+      "slug": "save_text",
+      "type": "data.transform",
+      "packageDigest": null,
+      "label": "写入状态槽 app_page",
+      "parentId": "launch_tab",
+      "position": {
+        "x": 692,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "operation": "setState",
+        "stateKey": "app_page",
+        "dedupeKey": "url",
+        "inputValue": {
+          "$kind": "ref",
+          "path": "read_text"
+        },
+        "fields": [],
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "emit_result",
+      "slug": "emit_result",
+      "type": "output.emit",
+      "packageDigest": null,
+      "label": "输出验证与兑换页文字结果",
+      "parentId": null,
+      "position": {
+        "x": 1144,
+        "y": 1957
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "source": {
+          "$kind": "ref",
+          "path": "$state.app_page"
+        },
+        "datasetName": "coursera_honor_code_agree",
+        "outputTargets": [
+          "dataset"
+        ],
+        "onTargetError": "fail_task",
+        "deliveryMode": "per_record",
+        "wrapEnvelope": true,
+        "kafkaTargetId": "",
+        "kafkaTopic": "",
+        "kafkaKeyField": "",
+        "rabbitmqTargetId": "",
+        "rabbitmqExchange": "",
+        "rabbitmqRoutingKey": "",
+        "rabbitmqQueue": "",
+        "redisTargetId": "",
+        "redisStreamKey": "",
+        "webhookTargetId": "",
+        "exportFormat": "none",
+        "exportPath": "",
+        "webhookUrl": "",
+        "redisMaxLen": 0
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "tiles_fix",
+      "slug": "tiles_fix",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "归一化校验需点击的格子编号",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 364,
+        "y": 704
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "browserJs",
+        "code": "async ({ args }) => {\n  const toArr = (v) => {\n    if (Array.isArray(v)) return v;\n    if (typeof v === 'string') {\n      const s = v.trim();\n      if (!s) return [];\n      try { const p = JSON.parse(s); if (Array.isArray(p)) return p; } catch (e) {}\n      const m = s.match(/\\d+/g);\n      return m ? m : [];\n    }\n    if (typeof v === 'number') return [v];\n    if (v && typeof v === 'object') {\n      // 兼容模型偶发返回 { tiles: [...] } 或 { id: n } 数组\n      if (Array.isArray(v.tiles)) return v.tiles;\n      if (typeof v.id === 'number') return [v.id];\n    }\n    return [];\n  };\n\n  const raw = toArr(args.tiles);\n  const tiles = Array.from(new Set(\n    raw.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n >= 0 && n <= 15)\n  )).sort((a, b) => a - b);\n\n  const target = String(args.target === undefined || args.target === null ? '' : args.target).trim();\n\n  return {\n    target: target,\n    tiles: tiles,\n    tiles_count: tiles.length,\n    raw_count: raw.length,\n    all_false: tiles.length === 0\n  };\n}",
+        "args": {
+          "tiles": {
+            "$kind": "ref",
+            "path": "llm_pick.data.tiles"
+          },
+          "target": {
+            "$kind": "ref",
+            "path": "llm_pick.data.target"
+          }
+        },
+        "declaredFields": [
+          "target",
+          "tiles",
+          "tiles_count",
+          "raw_count",
+          "all_false"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "tiles_count_check",
+      "slug": "tiles_count_check",
+      "type": "control.branch",
+      "packageDigest": null,
+      "label": "判断本轮是否至少命中 1 个格子",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 692,
+        "y": 704
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "mode": "structured",
+        "left": {
+          "$kind": "ref",
+          "path": "tiles_fix.tiles_count"
+        },
+        "operator": "gt",
+        "right": 0,
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "tiles_loop",
+      "slug": "tiles_loop",
+      "type": "control.loop",
+      "packageDigest": null,
+      "label": "遍历需点击的格子编号",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 36,
+        "y": 893
+      },
+      "width": 460,
+      "height": 232,
+      "disabled": false,
+      "config": {
+        "loopMode": "forEachData",
+        "items": {
+          "$kind": "ref",
+          "path": "tiles_fix.tiles"
+        },
+        "elementLocator": {
+          "nth": "all",
+          "selector": "",
+          "strategy": "css"
+        },
+        "nextPageLocator": {
+          "nth": "first",
+          "selector": "",
+          "strategy": "css"
+        },
+        "pageWaitMs": 800,
+        "whileExpression": "",
+        "maxIterations": 16,
+        "concurrency": 1,
+        "collectFrom": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "click_refresh",
+      "slug": "click_refresh",
+      "type": "interact.click",
+      "packageDigest": null,
+      "label": "未命中目标时点「换一张」换题",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 134,
+        "y": 1165
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "frameChain": [
+            "iframe[src*=\"recaptcha/enterprise/bframe\"]"
+          ],
+          "nth": "first",
+          "selector": "#recaptcha-reload-button",
+          "strategy": "css"
+        },
+        "button": "left",
+        "clickCount": 1,
+        "modifiers": [],
+        "trial": false,
+        "scrollIntoView": true,
+        "force": false,
+        "dialogAction": "none",
+        "dialogPromptText": "",
+        "awaitResponsePattern": "",
+        "awaitNavigation": false,
+        "humanize": "inherit"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "click_tile",
+      "slug": "click_tile",
+      "type": "interact.click",
+      "packageDigest": null,
+      "label": "点击命中的图片格子",
+      "parentId": "tiles_loop",
+      "position": {
+        "x": 36,
+        "y": 62
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "frameChain": [
+            "iframe[src*=\"recaptcha/enterprise/bframe\"]"
+          ],
+          "nth": "first",
+          "selector": "td.rc-imageselect-tile[id=\"{{ tiles_loop.item }}\"]",
+          "strategy": "css"
+        },
+        "button": "left",
+        "clickCount": 1,
+        "modifiers": [],
+        "trial": false,
+        "scrollIntoView": true,
+        "force": false,
+        "dialogAction": "none",
+        "dialogPromptText": "",
+        "awaitResponsePattern": "",
+        "awaitNavigation": false,
+        "humanize": "inherit"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "click_verify",
+      "slug": "click_verify",
+      "type": "interact.click",
+      "packageDigest": null,
+      "label": "点击「验证」提交本轮选择",
+      "parentId": "captcha_loop",
+      "position": {
+        "x": 560,
+        "y": 941
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "frameChain": [
+            "iframe[src*=\"recaptcha/enterprise/bframe\"]"
+          ],
+          "nth": "first",
+          "selector": "#recaptcha-verify-button",
+          "strategy": "css"
+        },
+        "button": "left",
+        "clickCount": 1,
+        "modifiers": [],
+        "trial": false,
+        "scrollIntoView": true,
+        "force": false,
+        "dialogAction": "none",
+        "dialogPromptText": "",
+        "awaitResponsePattern": "",
+        "awaitNavigation": false,
+        "humanize": "inherit"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start_open_page_out",
+      "source": "start",
+      "target": "open_page",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_open_page_wait_agreement_out",
+      "source": "open_page",
+      "target": "wait_agreement",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_agreement_click_agree_out",
+      "source": "wait_agreement",
+      "target": "click_agree",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_click_agree_wait_anchor_out",
+      "source": "click_agree",
+      "target": "wait_anchor",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_anchor_click_captcha_out",
+      "source": "wait_anchor",
+      "target": "click_captcha",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_click_captcha_captcha_loop_out",
+      "source": "click_captcha",
+      "target": "captcha_loop",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_settle_wait_script_state_out",
+      "source": "settle_wait",
+      "target": "script_state",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_script_state_pass_check_out",
+      "source": "script_state",
+      "target": "pass_check",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_pass_check_exit_pass_if_true",
+      "source": "pass_check",
+      "target": "exit_pass",
+      "sourceHandle": "if_true",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_pass_check_challenge_check_else",
+      "source": "pass_check",
+      "target": "challenge_check",
+      "sourceHandle": "else",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_challenge_check_read_prompt_if_true",
+      "source": "challenge_check",
+      "target": "read_prompt",
+      "sourceHandle": "if_true",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_read_prompt_shot_grid_out",
+      "source": "read_prompt",
+      "target": "shot_grid",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_shot_grid_llm_pick_out",
+      "source": "shot_grid",
+      "target": "llm_pick",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_challenge_check_retry_wait_else",
+      "source": "challenge_check",
+      "target": "retry_wait",
+      "sourceHandle": "else",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_captcha_loop_wait_token_out",
+      "source": "captcha_loop",
+      "target": "wait_token",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_token_launch_tab_out",
+      "source": "wait_token",
+      "target": "launch_tab",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_body_read_text_out",
+      "source": "wait_body",
+      "target": "read_text",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_read_text_save_text_out",
+      "source": "read_text",
+      "target": "save_text",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_launch_tab_emit_result_out",
+      "source": "launch_tab",
+      "target": "emit_result",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_llm_pick_tiles_fix_out",
+      "source": "llm_pick",
+      "target": "tiles_fix",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_tiles_fix_tiles_count_check_out",
+      "source": "tiles_fix",
+      "target": "tiles_count_check",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_tiles_count_check_tiles_loop_if_true",
+      "source": "tiles_count_check",
+      "target": "tiles_loop",
+      "sourceHandle": "if_true",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_tiles_count_check_click_refresh_else",
+      "source": "tiles_count_check",
+      "target": "click_refresh",
+      "sourceHandle": "else",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_tiles_loop_click_verify_out",
+      "source": "tiles_loop",
+      "target": "click_verify",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    }
+  ]
+}
