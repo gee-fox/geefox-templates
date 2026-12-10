@@ -1,9 +1,0 @@
-{
-  "id": "template-63c1f64c50df744c4f7b4ff271b6ccef4be90ebe4b3d34b43483dfa63a716049",
-  "title": "百度热搜榜单标题与链接采集",
-  "description": "打开百度首页，等待「百度热搜」榜渲染完成，提取榜单每条热搜的标题与跳转 URL，并入库到数据中心。",
-  "category": "web-scraping",
-  "author": "ZzzYanSong",
-  "version": "1.0.0",
-  "minimumGeeFoxVersion": "0.0.6"
-}

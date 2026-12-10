@@ -1,9 +1,0 @@
-{
-  "id": "template-ce7fa595-2718-45b6-9922-d0ac8f269c56",
-  "title": "Hacker News 首页热榜与评论深度采集",
-  "description": "使用本地 Chrome 采集 Hacker News 热门技术文章标题、链接与评分。",
-  "category": "web-scraping",
-  "author": "ZzzYanSong",
-  "version": "1.0.0",
-  "minimumGeeFoxVersion": "0.0.6"
-}
