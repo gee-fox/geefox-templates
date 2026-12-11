@@ -4,7 +4,8 @@
   "description": "在淘宝搜索「手机」，抓取第一页全部商品（约 47 条）的 itemId、标题、价格、店铺与主图，再逐条打开详情页补全标题、价格、店铺评分、SKU 与详情页地址。",
   "category": "web-scraping",
   "author": "ZzzYanSong",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minimumGeeFoxVersion": "0.0.7",
-  "icon": "icon.webp"
+  "icon": "icon.webp",
+  "fingerprint": "2e39b44d8439ac5977764d9a745d869b2400e4f3221d9dbc24ee98191e975696"
 }
