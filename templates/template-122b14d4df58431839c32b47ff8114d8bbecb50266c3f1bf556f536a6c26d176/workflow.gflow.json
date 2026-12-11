@@ -1,5 +1,5 @@
 {
-  "id": "wf_122b14d4df58431839c32b47ff8114d8bbecb50266c3f1bf556f536a6c26d176",
+  "id": "wf_2e39b44d8439ac5977764d9a745d869b2400e4f3221d9dbc24ee98191e975696",
   "version": "1.0",
   "name": "淘宝搜索爬取详情页",
   "description": "在淘宝搜索「手机」，抓取第一页全部商品（约 47 条）的 itemId、标题、价格、店铺与主图，再逐条打开详情页补全标题、价格、店铺评分、SKU 与详情页地址。",
@@ -17,11 +17,16 @@
       "id": "start",
       "slug": "start",
       "type": "flow.start",
+      "packageDigest": null,
       "label": "流程入口与环境",
+      "parentId": null,
       "position": {
         "x": 64,
         "y": 80
       },
+      "width": null,
+      "height": null,
+      "disabled": false,
       "config": {
         "browserMode": "lazy",
         "viewportWidth": 1440,
@@ -43,7 +48,16 @@
         "blockResources": [],
         "extraHeaders": [],
         "cookiesJson": ""
-      }
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
     },
     {
       "id": "open_search",
