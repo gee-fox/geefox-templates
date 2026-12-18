@@ -1,0 +1,10 @@
+{
+  "id": "template-3ef5413623e8f28d0ed0e1c31330986d1d7e96fb13b2dbca2aa69867075441ac",
+  "title": "98tang（原色花堂）",
+  "description": "抓取 98tang（原色花堂）最新发布的国产无码原创影片，完成列表采集、去重过滤、详情页正文提取与 RSS 阅读优化。",
+  "category": "web-scraping",
+  "author": "denastria",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.7",
+  "icon": "icon.webp"
+}

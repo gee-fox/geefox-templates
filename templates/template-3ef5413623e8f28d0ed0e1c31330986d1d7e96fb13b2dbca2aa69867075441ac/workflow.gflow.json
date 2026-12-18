@@ -1,0 +1,685 @@
+{
+  "id": "wf_3ef5413623e8f28d0ed0e1c31330986d1d7e96fb13b2dbca2aa69867075441ac",
+  "version": "1.0",
+  "name": "98tang（原色花堂）",
+  "description": "抓取 98tang（原色花堂）最新发布的国产无码原创影片，完成列表采集、去重过滤、详情页正文提取与 RSS 阅读优化。",
+  "templateSetup": true,
+  "inputs": [],
+  "stateSchema": [
+    {
+      "name": "items",
+      "type": "array",
+      "initialValue": []
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "slug": "start",
+      "type": "flow.start",
+      "packageDigest": null,
+      "label": "流程入口与环境",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "browserMode": "lazy",
+        "viewportWidth": 390,
+        "viewportHeight": 844,
+        "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        "fingerprintMode": "inherit",
+        "blockResources": [
+          "media",
+          "font",
+          "image",
+          "stylesheet"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "open_homepage",
+      "slug": "open_home",
+      "type": "page.navigate",
+      "packageDigest": null,
+      "label": "访问主页",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "action": "goto",
+        "url": "https://vujrv.md5cr.com/forum.php?mod=forumdisplay&fid=2&filter=author&orderby=dateline&page=1",
+        "waitUntil": "domcontentloaded",
+        "referer": "",
+        "captureResponsePattern": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 3,
+        "retryBackoffMs": 3000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "click_el",
+      "slug": "age_gate",
+      "type": "interact.click",
+      "packageDigest": null,
+      "label": "跳过年龄验证",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "strategy": "css",
+          "selector": "div.button.enter-btn",
+          "nth": "first",
+          "withinScope": "page",
+          "frameChain": [],
+          "fallbacks": []
+        },
+        "button": "left",
+        "clickCount": 1,
+        "modifiers": [],
+        "trial": false,
+        "scrollIntoView": false,
+        "force": false,
+        "dialogAction": "none",
+        "dialogPromptText": "",
+        "awaitResponsePattern": "",
+        "awaitNavigation": true,
+        "humanize": "inherit"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "loop",
+      "slug": "list_loop",
+      "type": "control.loop",
+      "packageDigest": null,
+      "label": "循环分页",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 290
+      },
+      "width": 638,
+      "height": 210,
+      "disabled": false,
+      "config": {
+        "loopMode": "count",
+        "items": {
+          "$kind": "ref",
+          "path": ""
+        },
+        "elementLocator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "all"
+        },
+        "nextPageLocator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "first",
+          "withinScope": "page",
+          "frameChain": [],
+          "fallbacks": []
+        },
+        "pageWaitMs": 0,
+        "whileExpression": "",
+        "maxIterations": 10,
+        "concurrency": 0,
+        "collectFrom": "extract_title_url.items"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 10,
+        "retryBackoffMs": 3000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "extract_items_2",
+      "slug": "extract_title_url",
+      "type": "extract.structured",
+      "packageDigest": null,
+      "label": "提取标题和链接",
+      "parentId": "loop",
+      "position": {
+        "x": 364.69,
+        "y": 94.52
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "mode": "list",
+        "containerLocator": {
+          "strategy": "css",
+          "selector": "div.threadlist.n5-ztlb > div.n5_htmk.cl",
+          "frameChain": [],
+          "nth": "all"
+        },
+        "limit": 0,
+        "skipEmptyRows": true,
+        "fields": [
+          {
+            "name": "title",
+            "selector": "h1 > a",
+            "strategy": "css",
+            "source": "innerText",
+            "type": "string",
+            "transforms": [
+              "trim"
+            ],
+            "multiple": false
+          },
+          {
+            "name": "url",
+            "selector": "h1 > a",
+            "strategy": "css",
+            "source": "resolvedUrl",
+            "type": "url",
+            "transforms": [
+              "trim"
+            ]
+          }
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "open_page",
+      "slug": "open_list",
+      "type": "page.navigate",
+      "packageDigest": null,
+      "label": "访问页码",
+      "parentId": "loop",
+      "position": {
+        "x": 34.62,
+        "y": 94.52
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "action": "goto",
+        "url": "https://vujrv.md5cr.com/forum.php?mod=forumdisplay&fid=2&filter=author&orderby=dateline&page={{ list_loop.index + 1 }}",
+        "waitUntil": "domcontentloaded",
+        "referer": "",
+        "captureResponsePattern": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "batch_ops",
+      "slug": "dedupe_by_url",
+      "type": "data.batch",
+      "packageDigest": null,
+      "label": "链接去重",
+      "parentId": null,
+      "position": {
+        "x": 816,
+        "y": 338
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "operation": "dedupe",
+        "items": {
+          "$kind": "ref",
+          "path": "list_loop.collected"
+        },
+        "rightItems": {
+          "$kind": "ref",
+          "path": ""
+        },
+        "field": "url",
+        "operator": "notEmpty",
+        "compareValue": "",
+        "order": "asc",
+        "chunkSize": 10,
+        "fieldMap": [],
+        "leftKey": "id",
+        "rightKey": "id",
+        "joinType": "left"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "batch_ops_2",
+      "slug": "filter_blocklist_titles",
+      "type": "data.batch",
+      "packageDigest": null,
+      "label": "标题黑名单",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 644
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "operation": "filter",
+        "items": {
+          "$kind": "ref",
+          "path": "dedupe_by_url.items"
+        },
+        "rightItems": {
+          "$kind": "ref",
+          "path": ""
+        },
+        "field": "title",
+        "operator": "matches",
+        "compareValue": "^(?!.*(AI增强|媚黑|绿帽|NTR|单男|传媒|杏吧|香蕉视频|糖心Vlog)).*$",
+        "order": "asc",
+        "chunkSize": 10,
+        "fieldMap": [],
+        "leftKey": "id",
+        "rightKey": "id",
+        "joinType": "left"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "loop_2",
+      "slug": "content_loop",
+      "type": "control.loop",
+      "packageDigest": null,
+      "label": "循环详情页",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 596
+      },
+      "width": 625,
+      "height": 210,
+      "disabled": false,
+      "config": {
+        "loopMode": "forEachData",
+        "items": {
+          "$kind": "ref",
+          "path": "filter_blocklist_titles.items"
+        },
+        "elementLocator": {
+          "strategy": "css",
+          "selector": "",
+          "nth": "all"
+        },
+        "nextPageLocator": {
+          "strategy": "css",
+          "selector": "a.next, button[aria-label*='下一页']",
+          "nth": "first"
+        },
+        "pageWaitMs": 1200,
+        "whileExpression": "",
+        "maxIterations": 1000,
+        "concurrency": 1,
+        "collectFrom": "read_content"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "continue_with_null",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "open_page_2",
+      "slug": "open_content",
+      "type": "page.navigate",
+      "packageDigest": null,
+      "label": "访问详情页",
+      "parentId": "loop_2",
+      "position": {
+        "x": 34.89,
+        "y": 94.78
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "action": "goto",
+        "url": "{{ content_loop.item.url }}",
+        "waitUntil": "domcontentloaded",
+        "referer": "",
+        "captureResponsePattern": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "continue_with_null",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "custom_script",
+      "slug": "format_content",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "格式化正文",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 902
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "browserJs",
+        "code": "async ({ args }) => {\n  // 避免直接声明 items，防止与 page.evaluate 上下文已有变量重名\n  const inputList = Array.isArray(args.items) ? args.items : [];\n\n  // 将单条正文 HTML 格式化为 RSS 可读的 HTML 片段\n  function formatContent(html) {\n    if (!html) return \"\";\n\n    // 统一提取第一个捕获组并去除首尾空白\n    const pick = (pattern) => {\n      const m = html.match(pattern);\n      return m ? m[1].trim() : \"\";\n    };\n\n    // 1. 提取需要保留的四个基础字段（兼容全角/半角冒号）\n    const movieTitle = pick(/【影片名称】\\s*[:：]\\s*([^<\\r\\n]+)/);\n    const actress    = pick(/【出演女优】\\s*[:：]\\s*([^<\\r\\n]+)/);\n    const size       = pick(/【影片容量】\\s*[:：]\\s*([^<\\r\\n]+)/);\n    const code       = pick(/【是否有码】\\s*[:：]\\s*([^<\\r\\n]+)/);\n\n    // 2. 提取预览图片地址\n    // 优先匹配指定图床，若没有则回退到正文中第一个 img 的 src\n    let imgUrl = pick(\n      /<img[^>]+src=[\"'](https:\\/\\/tu\\.jhdnsd1\\.courses\\/[^\"']+\\.(?:jpe?g|png|webp))[\"']/i\n    );\n    if (!imgUrl) {\n      imgUrl = pick(/<img[^>]+src=[\"']([^\"']+)[\"']/i);\n    }\n\n    // 3. 提取磁力链接\n    const magnet = pick(/(magnet:\\?xt=urn:btih:[a-zA-Z0-9]+)/i);\n\n    // 4. 前四个基础字段用单个 <br> 连接\n    const baseFields = [];\n    if (movieTitle) baseFields.push(`影片名称：${movieTitle}`);\n    if (actress)    baseFields.push(`出演女优：${actress}`);\n    if (size)       baseFields.push(`影片容量：${size}`);\n    if (code)       baseFields.push(`是否有码：${code}`);\n\n    let result = baseFields.join(\"<br>\");\n\n    // 5. 图片前用两个 <br> 分隔，按目标示例输出无引号 src\n    if (imgUrl) {\n      result += `<br><br><img src=${imgUrl}>`;\n    }\n\n    // 6. 磁力链接前用两个 <br> 分隔\n    if (magnet) {\n      result += `<br><br>磁力链接：${magnet}`;\n    }\n\n    return result;\n  }\n\n  // 遍历数组，格式化 content，其余字段原样透传\n  const cleanedItems = inputList.map(item => {\n    // 兼容传入项是字符串或对象的情况\n    if (typeof item === \"string\") {\n      return { content: formatContent(item) };\n    }\n\n    return {\n      ...item,\n      content: formatContent(item.content || \"\")\n    };\n  });\n\n  return { items: cleanedItems };\n}",
+        "args": [
+          {
+            "key": "items",
+            "value": "{{ content_loop.collected }}"
+          }
+        ],
+        "declaredFields": [
+          "items"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "collect_data",
+      "slug": "collect_data",
+      "type": "data.transform",
+      "packageDigest": null,
+      "label": "数据汇总",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 902
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "operation": "upsertState",
+        "stateKey": "items",
+        "dedupeKey": "",
+        "inputValue": {
+          "$kind": "ref",
+          "path": "format_content.items"
+        },
+        "fields": [],
+        "expression": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "emit_result",
+      "slug": "emit_result",
+      "type": "output.emit",
+      "packageDigest": null,
+      "label": "标准结果输出",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 902
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "source": {
+          "$kind": "ref",
+          "path": "$state.items"
+        },
+        "datasetName": "feed",
+        "outputTargets": [
+          "local_db"
+        ],
+        "onTargetError": "fail_task",
+        "deliveryMode": "per_record",
+        "wrapEnvelope": true,
+        "kafkaTargetId": "",
+        "kafkaTopic": "",
+        "kafkaKeyField": "",
+        "rabbitmqTargetId": "",
+        "rabbitmqExchange": "",
+        "rabbitmqRoutingKey": "",
+        "rabbitmqQueue": "",
+        "redisTargetId": "",
+        "redisStreamKey": "",
+        "webhookTargetId": "",
+        "exportFormat": "none",
+        "exportPath": "",
+        "webhookUrl": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "read_val",
+      "slug": "read_content",
+      "type": "extract.scalar",
+      "packageDigest": null,
+      "label": "提取正文",
+      "parentId": "loop_2",
+      "position": {
+        "x": 350.52,
+        "y": 94.76
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "target": "html",
+        "locator": {
+          "strategy": "css",
+          "selector": ".postlist.n5-bbsnr > div > div > div:nth-of-type(2)",
+          "nth": "first",
+          "withinScope": "page",
+          "frameChain": [],
+          "fallbacks": []
+        },
+        "attributeName": "href",
+        "storageKey": "",
+        "multiple": false,
+        "trim": true,
+        "outerHtml": false
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "start",
+      "target": "open_homepage",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_open_homepage_click_el_out",
+      "source": "open_homepage",
+      "target": "click_el",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_click_el_loop_out",
+      "source": "click_el",
+      "target": "loop",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "edge_f90b81ad-f08f-4316-9589-c792a65fac49",
+      "source": "open_page",
+      "target": "extract_items_2",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_loop_batch_ops_out",
+      "source": "loop",
+      "target": "batch_ops",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_batch_ops_batch_ops_2_out",
+      "source": "batch_ops",
+      "target": "batch_ops_2",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_batch_ops_2_loop_2_out",
+      "source": "batch_ops_2",
+      "target": "loop_2",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_loop_2_custom_script_out",
+      "source": "loop_2",
+      "target": "custom_script",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_custom_script_collect_data_out",
+      "source": "custom_script",
+      "target": "collect_data",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_collect_data_emit_result_out",
+      "source": "collect_data",
+      "target": "emit_result",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_open_page_2_read_val_out",
+      "source": "open_page_2",
+      "target": "read_val",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    }
+  ]
+}
