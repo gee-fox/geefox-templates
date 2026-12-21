@@ -152,10 +152,33 @@ if (!metadataOnly) {
   }
   writeFileSync(cachePath, JSON.stringify(owners));
 }
+function readCommunityMeta() {
+  if (!existsSync("community.json")) return undefined;
+  try {
+    const file = lstatSync("community.json");
+    if (!file.isFile() || file.size > 16 * 1024) return undefined;
+    const raw = JSON.parse(readFileSync("community.json", "utf8"));
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const meta = {};
+    if (typeof raw.name === "string" && raw.name.trim()) meta.name = raw.name.trim().slice(0, 80);
+    if (typeof raw.description === "string" && raw.description.trim()) meta.description = raw.description.trim().slice(0, 300);
+    if (typeof raw.homepage === "string" && /^https?:\/\//i.test(raw.homepage.trim())) {
+      meta.homepage = raw.homepage.trim().slice(0, 300);
+    }
+    if (raw.defaultPublishMode === "pr" || raw.defaultPublishMode === "direct") {
+      meta.defaultPublishMode = raw.defaultPublishMode;
+    }
+    return Object.keys(meta).length ? meta : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const catalog = templates.map(({ manifest, digest }) => ({
   ...manifest,
   ...(totals && { downloadCount: totals.get(manifest.id) ?? 0, workflowSha256: digest }),
 })).sort((first, second) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt) || first.id.localeCompare(second.id));
+const meta = readCommunityMeta();
 mkdirSync("_site", { recursive: true });
-writeFileSync("_site/index.json", JSON.stringify({ schemaVersion: 1, commit, templates: catalog }) + "\n");
+writeFileSync("_site/index.json", JSON.stringify({ schemaVersion: 1, commit, ...(meta && { meta }), templates: catalog }) + "\n");
 console.log(`Generated the index for ${catalog.length} templates at ${commit}.`);
