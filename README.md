@@ -54,3 +54,11 @@ GeeFox 按流程内容识别重复投稿。首次投稿用流程指纹生成模�
 手工提交的 PR 也会查重。若整个 PR 只新增重复模板，机器人会留言指向已有投稿并关闭 PR。若还包含其他变更，机器人会标出重复模板，供作者移除后继续审核。
 
 使用仓库自带 `GITHUB_TOKEN` 创建 PR 时，有写权限的维护者需在 PR 页面点击 **Approve workflows to run** 才能启动其 PR 工作流。使用上述专用 App 创建 PR 时，GitHub 会直接触发原有查重工作流，模板仍由维护者审核合并。[GitHub 令牌触发工作流的说明](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+
+## 搭建第三方模板社区
+
+GeeFox Desktop 支持直接接入任意公开的 GitHub 模板社区仓库（包括 Fork 本仓库或新建的空白仓库），用户授权一次 GitHub 账号即可跨社区源浏览、下载、分享与更新模板，无需单独申请 OAuth App 或填写 PAT。
+
+- 中文详细指南：[docs/self-host-community.md](docs/self-host-community.md)
+- English Guide: [docs/self-host-community.en.md](docs/self-host-community.en.md)
+- 配置文件与精简工作流模板：[docs/community.example.json](docs/community.example.json)、[docs/workflows/](docs/workflows/)

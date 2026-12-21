@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "templates/**"
+      - "community.json"
       - "scripts/publish-catalog.mjs"
       - "scripts/template-owners.mjs"
       - ".github/workflows/publish-templates.yml"
