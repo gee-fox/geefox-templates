@@ -1,0 +1,570 @@
+{
+  "id": "wf_1cd80fe1fdc571c87a4033b1fc70421de42267a43c2dce2384ca8d775f2a8361",
+  "version": "1.0",
+  "name": "极验4.0滑块验证登录（spiderapi.cn）",
+  "description": "进入 spiderapi.cn 极验 4.0 Demo 页：自动通过入口 tcaptcha 复选框，填入 admin/admin123，识别并拖动极验滑块完成验证，最后点击立即登录并校验登录结果。",
+  "templateSetup": true,
+  "inputs": [],
+  "stateSchema": [
+    {
+      "name": "items",
+      "type": "array",
+      "initialValue": []
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "slug": "start",
+      "type": "flow.start",
+      "packageDigest": null,
+      "label": "流程入口",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "browserMode": "lazy",
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "userAgent": "",
+        "locale": "",
+        "timezoneId": "",
+        "fingerprintMode": "inherit",
+        "fingerprintSeed": "",
+        "fingerprintPlatform": "inherit",
+        "geoipMode": "inherit",
+        "webrtcMode": "inherit",
+        "viewportMode": "inherit",
+        "humanizePreset": "inherit",
+        "proxyMode": "inherit",
+        "proxyProfileId": "",
+        "syncProxyTimezone": false,
+        "proxyUrl": "",
+        "blockResources": [],
+        "extraHeaders": [],
+        "cookiesJson": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "open_page",
+      "slug": "open_page",
+      "type": "page.navigate",
+      "packageDigest": null,
+      "label": "打开极验4.0 Demo 页",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "action": "goto",
+        "url": "https://spiderapi.cn/captcha/geetest-v4/",
+        "waitUntil": "domcontentloaded",
+        "referer": "",
+        "captureResponsePattern": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "read_tcap_count",
+      "slug": "read_tcap_count",
+      "type": "extract.scalar",
+      "packageDigest": null,
+      "label": "检测是否出现入口安全验证 iframe",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "target": "count",
+        "locator": {
+          "nth": "first",
+          "selector": "#tcaptcha_iframe_eo",
+          "strategy": "css"
+        },
+        "attributeName": "href",
+        "storageKey": "",
+        "multiple": false,
+        "trim": true,
+        "outerHtml": false
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "fill_password",
+      "slug": "fill_password",
+      "type": "interact.input",
+      "packageDigest": null,
+      "label": "输入密码 admin123",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "nth": "first",
+          "selector": "#password",
+          "strategy": "css"
+        },
+        "mode": "fill",
+        "text": "admin123",
+        "key": "Enter",
+        "clearFirst": true,
+        "charDelayMs": 90,
+        "pressEnterAfter": false,
+        "humanize": "default"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_puzzle",
+      "slug": "wait_puzzle",
+      "type": "wait.until",
+      "packageDigest": null,
+      "label": "等待滑块拼图渲染完成",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 500
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "waitMode": "selectorState",
+        "locator": {
+          "nth": "first",
+          "selector": ".geetest_window",
+          "strategy": "css"
+        },
+        "elementState": "visible",
+        "urlPattern": "",
+        "loadState": "networkidle",
+        "jsPredicate": "() => document.readyState === 'complete'",
+        "pollingMs": 300,
+        "delayMs": 1000,
+        "jitterMs": 200
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "bypass_entry_check",
+      "slug": "bypass_entry_check",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "入口 tcaptcha 真人复选框（轮询 iframe 注入 + 真实鼠标点击，以 iframe 消失为通过判据）",
+      "parentId": null,
+      "position": {
+        "x": 1120,
+        "y": 80
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "playwrightPython",
+        "code": "async def run(ctx):\n    page = ctx.page\n    log = []\n    clicked = False\n\n    async def iframe_count():\n        try:\n            return await page.locator(\"#tcaptcha_iframe_eo\").count()\n        except Exception:\n            return 0\n\n    # 1) 入口挑战由风控异步注入，最长轮询 20s 等待它出现\n    waited = 0\n    while waited < 20000:\n        if (await iframe_count()) > 0:\n            log.append(\"iframe@%dms\" % waited)\n            break\n        await page.wait_for_timeout(500)\n        waited += 500\n\n    present = (await iframe_count()) > 0\n\n    # 2) 出现则用真实鼠标点 iframe 内 #verifyCheckbox，反复直到 iframe 消失\n    if present:\n        frame = page.frame_locator(\"#tcaptcha_iframe_eo\")\n        for attempt in range(8):\n            if (await iframe_count()) == 0:\n                break\n            try:\n                cb = frame.locator(\"#verifyCheckbox\")\n                if (await cb.count()) > 0:\n                    try:\n                        await cb.first.scroll_into_view_if_needed(timeout=2500)\n                    except Exception:\n                        pass\n                    box = await cb.first.bounding_box()\n                    if box and box[\"width\"] > 0:\n                        x = box[\"x\"] + box[\"width\"] / 2\n                        y = box[\"y\"] + box[\"height\"] / 2\n                        await page.mouse.move(x - 40, y + 12)\n                        await page.wait_for_timeout(140)\n                        await page.mouse.move(x, y, steps=10)\n                        await page.wait_for_timeout(120)\n                        await page.mouse.down()\n                        await page.wait_for_timeout(70)\n                        await page.mouse.up()\n                        clicked = True\n                        log.append(\"click@t%d(%.0f,%.0f)\" % (attempt + 1, x, y))\n                    else:\n                        log.append(\"t%d no-box\" % (attempt + 1))\n                else:\n                    log.append(\"t%d no-checkbox\" % (attempt + 1))\n            except Exception as e:\n                log.append(\"t%d err:%s\" % (attempt + 1, str(e)[:70]))\n            await page.wait_for_timeout(2500)\n    else:\n        log.append(\"no-tcaptcha\")\n\n    # 3) 真正通过的判据：入口 iframe 已从 DOM 消失\n    passed = False\n    for _ in range(30):\n        if (await iframe_count()) == 0:\n            passed = True\n            break\n        await page.wait_for_timeout(1000)\n\n    # 4) 等登录表单恢复可交互（不再依赖它作为验证通过判据）\n    has_form = False\n    for _ in range(20):\n        try:\n            u = page.locator(\"#username\")\n            if (await u.count()) > 0 and await u.first.is_visible():\n                has_form = True\n                break\n        except Exception:\n            pass\n        await page.wait_for_timeout(500)\n\n    return {\n        \"handled\": clicked,\n        \"passed\": passed,\n        \"iframePresent\": present,\n        \"hasForm\": has_form,\n        \"url\": page.url,\n        \"title\": await page.title(),\n        \"note\": \" | \".join(log)[:400],\n    }",
+        "args": [],
+        "declaredFields": [
+          "handled",
+          "passed",
+          "iframePresent",
+          "hasForm",
+          "url",
+          "title",
+          "note"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 120000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "fill_username",
+      "slug": "fill_username",
+      "type": "interact.input",
+      "packageDigest": null,
+      "label": "输入账号 admin",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "nth": "first",
+          "selector": "#username",
+          "strategy": "css"
+        },
+        "mode": "fill",
+        "text": "admin",
+        "key": "Enter",
+        "clearFirst": true,
+        "charDelayMs": 90,
+        "pressEnterAfter": false,
+        "humanize": "default",
+        "code": ""
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "click_start_captcha",
+      "slug": "click_start_captcha",
+      "type": "interact.click",
+      "packageDigest": null,
+      "label": "鼠标点击“点击按钮开始验证”",
+      "parentId": null,
+      "position": {
+        "x": 1120,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "locator": {
+          "nth": "first",
+          "selector": ".geetest_btn_click",
+          "strategy": "css"
+        },
+        "button": "left",
+        "clickCount": 1,
+        "modifiers": [],
+        "trial": false,
+        "scrollIntoView": true,
+        "force": false,
+        "dialogAction": "none",
+        "dialogPromptText": "",
+        "awaitResponsePattern": "",
+        "awaitNavigation": false,
+        "humanize": "default"
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "solve_and_drag",
+      "slug": "solve_and_drag",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "缺口识别 + 真实鼠标拖拽（先滚入视口，最多 3 次重试）",
+      "parentId": null,
+      "position": {
+        "x": 416,
+        "y": 500
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "playwrightPython",
+        "code": "import urllib.request, base64, random, math, re, asyncio\n\nJS_GEO = \"\"\"() => {\n  const pick = (sel) => {\n    const el = document.querySelector(sel);\n    if (!el) return null;\n    const r = el.getBoundingClientRect();\n    const cs = getComputedStyle(el);\n    const vis = r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';\n    return {x: r.x, y: r.y, w: r.width, h: r.height, vis: vis, bg: cs.backgroundImage, transform: cs.transform};\n  };\n  return {bg: pick('.geetest_bg'), slice: pick('.geetest_slice'), sliceBg: pick('.geetest_slice_bg'),\n          btn: pick('.geetest_btn'), win: pick('.geetest_window'), slider: pick('.geetest_slider'),\n          track: pick('.geetest_track'), vh: window.innerHeight, vw: window.innerWidth,\n          scrollY: window.scrollY};\n}\"\"\"\n\nJS_STATE = \"\"\"() => {\n  const vis = (el) => {\n    if (!el) return false;\n    const r = el.getBoundingClientRect();\n    const cs = getComputedStyle(el);\n    return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';\n  };\n  const tip = document.querySelector('.geetest_result_tips');\n  return {panelVisible: vis(document.querySelector('.geetest_window')),\n          btnClickVisible: vis(document.querySelector('.geetest_btn_click')),\n          tip: tip ? (tip.innerText || '') : '',\n          holderText: (document.querySelector('#gt-captcha') ? document.querySelector('#gt-captcha').innerText : '').slice(0, 200)};\n}\"\"\"\n\nJS_SHAPE = \"\"\"async (a) => {\n  const load = async (b64) => {\n    const img = new Image();\n    img.src = 'data:image/png;base64,' + b64;\n    await img.decode();\n    const c = document.createElement('canvas');\n    c.width = img.naturalWidth; c.height = img.naturalHeight;\n    const g = c.getContext('2d', {willReadFrequently: true});\n    g.drawImage(img, 0, 0);\n    return {w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data};\n  };\n  const bg = await load(a.bg);\n  const sl = await load(a.sl);\n  const lum = (d, i) => 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];\n  const N = bg.w * bg.h;\n  const hist = new Array(256).fill(0);\n  for (let i = 0; i < N; i++) hist[Math.round(lum(bg.d, i*4))]++;\n  const thrAt = (q) => { let acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= q*N) return v; } return 255; };\n  const thrs = [0.10, 0.18, 0.26, 0.34].map(thrAt);\n  const y0 = Math.max(0, Math.round(a.gapTop));\n  const maxX = bg.w - sl.w;\n  const cands = [];\n  for (let cx = 0; cx <= maxX; cx++) {\n    let bestIou = 0;\n    for (let ti = 0; ti < thrs.length; ti++) {\n      const thr = thrs[ti];\n      let inter = 0, uni = 0;\n      for (let my = 0; my < sl.h; my++) for (let mx = 0; mx < sl.w; mx++) {\n        const inMask = sl.d[(my*sl.w + mx)*4 + 3] > 240;\n        const bx = cx + mx, by = y0 + my;\n        const isDark = (bx < bg.w && by < bg.h) && lum(bg.d, (by*bg.w + bx)*4) < thr;\n        if (inMask && isDark) inter++;\n        if (inMask || isDark) uni++;\n      }\n      const iou = uni ? inter/uni : 0;\n      if (iou > bestIou) bestIou = iou;\n    }\n    cands.push({x: cx, iou: +bestIou.toFixed(3)});\n  }\n  cands.sort((p,q) => q.iou - p.iou);\n  const out = [];\n  for (const c of cands) { if (!out.some(o => Math.abs(o.x - c.x) < 10)) out.push(c); if (out.length >= 3) break; }\n  return {bgW: bg.w, slW: sl.w, top: out};\n}\"\"\"\n\ndef url_of(s):\n    if not s or 'url(' not in s:\n        return ''\n    return s.split('url(')[1].split(')')[0].strip('\\\" ')\n\ndef fetch_b64(u):\n    req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://spiderapi.cn/'})\n    return base64.b64encode(urllib.request.urlopen(req, timeout=20).read()).decode()\n\nasync def drag(page, btn, delta, track_w):\n    sx = btn['x'] + btn['w'] / 2\n    sy = btn['y'] + btn['h'] / 2\n    await page.mouse.move(sx - 40, sy + 15)\n    await page.wait_for_timeout(random.randint(150, 260))\n    await page.mouse.move(sx, sy, steps=10)\n    await page.wait_for_timeout(random.randint(120, 220))\n    await page.mouse.down()\n    await page.wait_for_timeout(random.randint(80, 160))\n    steps = random.randint(28, 38)\n    for i in range(1, steps + 1):\n        t = i / steps\n        ease = 0.5 - 0.5 * math.cos(math.pi * t)\n        await page.mouse.move(sx + delta * ease, sy + random.uniform(-0.8, 0.8))\n        await page.wait_for_timeout(random.randint(10, 22))\n    await page.wait_for_timeout(random.randint(120, 220))\n    await page.mouse.move(sx + delta, sy, steps=3)\n    await page.wait_for_timeout(random.randint(250, 420))\n    await page.mouse.up()\n\nasync def run(ctx):\n    page = ctx.page\n    log = []\n    verify_results = []\n\n    async def handle(resp):\n        try:\n            t = await resp.text()\n            r = re.search(r'\"result\"\\s*:\\s*\"([^\"]*)\"', t)\n            s = re.search(r'\"status\"\\s*:\\s*\"([^\"]*)\"', t)\n            verify_results.append({'result': r.group(1) if r else None, 'status': s.group(1) if s else None, 'raw': t[:300]})\n        except Exception as e:\n            verify_results.append({'err': str(e)[:80]})\n\n    def on_response(resp):\n        try:\n            if 'verify' in resp.url.lower():\n                asyncio.ensure_future(handle(resp))\n        except Exception:\n            pass\n\n    page.on('response', on_response)\n\n    success = False\n    attempts = 0\n    last_gap = 0.0\n    last_delta = 0.0\n\n    for attempt in range(1, 4):\n        attempts = attempt\n        st = await page.evaluate(JS_STATE)\n\n        # 1. 确保面板已打开\n        if not st['panelVisible']:\n            await page.evaluate(\"() => { const b = document.querySelector('.geetest_btn_click'); if (b) b.scrollIntoView({block:'center'}); }\")\n            await page.wait_for_timeout(300)\n            try:\n                await page.locator('.geetest_btn_click').first.click(timeout=8000)\n            except Exception as e:\n                log.append('reopen:' + str(e)[:60])\n            try:\n                await page.locator('.geetest_window').first.wait_for(state='visible', timeout=12000)\n            except Exception as e:\n                log.append('waitwin:' + str(e)[:60])\n            await page.wait_for_timeout(1500)\n\n        # 2. 关键：把面板与滑块一起滚入视口（否则鼠标坐标落不到滑块上）\n        await page.evaluate(\"() => { const w = document.querySelector('.geetest_window'); if (w) w.scrollIntoView({block:'center', inline:'center'}); }\")\n        await page.wait_for_timeout(500)\n\n        geo = await page.evaluate(JS_GEO)\n        if geo.get('btn') and geo.get('slider'):\n            # 如果滑块中心仍在视口下方，再用 window.scrollBy 微调\n            cy = geo['btn']['y'] + geo['btn']['h'] / 2\n            if cy > geo['vh'] - 20:\n                await page.evaluate('(d) => window.scrollBy(0, d)', cy - (geo['vh'] - 80))\n                await page.wait_for_timeout(400)\n                geo = await page.evaluate(JS_GEO)\n\n        if not (geo.get('bg') and geo.get('sliceBg') and geo.get('btn') and geo.get('slice')):\n            log.append('try%d no-geo' % attempt)\n            await page.wait_for_timeout(800)\n            continue\n\n        btn = geo['btn']\n        cy = btn['y'] + btn['h'] / 2\n        if not (0 < cy < geo['vh']):\n            log.append('try%d btn-offscreen y=%.1f vh=%s' % (attempt, cy, geo['vh']))\n            await page.wait_for_timeout(600)\n            continue\n\n        # 3. 图像缺口识别\n        try:\n            bgUrl = url_of(geo['bg']['bg'])\n            slUrl = url_of(geo['sliceBg']['bg'])\n            gapTop = geo['slice']['y'] - geo['bg']['y']\n            shape = await page.evaluate(JS_SHAPE, {'bg': fetch_b64(bgUrl), 'sl': fetch_b64(slUrl), 'gapTop': gapTop})\n        except Exception as e:\n            log.append('solve-err:' + str(e)[:110])\n            await page.wait_for_timeout(1000)\n            continue\n\n        scale = geo['bg']['w'] / shape['bgW']\n        best = shape['top'][0]\n        gapPx = best['x'] * scale\n        sliceOffset = geo['slice']['x'] - geo['bg']['x']\n        delta = gapPx - sliceOffset\n        trackW = (geo['track']['w'] if geo.get('track') else geo['slider']['w'])\n        maxDelta = trackW - btn['w']\n        if delta < 2:\n            delta = gapPx\n        if maxDelta > 0 and delta > maxDelta:\n            delta = maxDelta\n\n        last_gap = gapPx\n        last_delta = delta\n        verify_results.clear()\n        await drag(page, btn, delta, trackW)\n\n        # 4. 等 verify 响应\n        for _ in range(24):\n            await page.wait_for_timeout(250)\n            if verify_results:\n                break\n\n        st2 = await page.evaluate(JS_STATE)\n        v = verify_results[-1] if verify_results else None\n        log.append('try%d gap=%.1f delta=%.1f iou=%.3f v=%s panel=%s tip=%s' % (attempt, gapPx, delta, best['iou'], v, st2['panelVisible'], st2['tip']))\n\n        if v and (v.get('result') == 'success' or v.get('status') == 'success'):\n            success = True\n            break\n        if (not st2['panelVisible']) and ('成功' in (st2['holderText'] or '')):\n            success = True\n            break\n        await page.wait_for_timeout(1000)\n\n    try:\n        page.remove_listener('response', on_response)\n    except Exception:\n        pass\n\n    return {'success': success, 'attempts': attempts, 'gapX': round(last_gap, 1), 'delta': round(last_delta, 1),\n            'verifies': verify_results[-2:], 'log': ' | '.join(log)}",
+        "args": [],
+        "declaredFields": [
+          "success",
+          "attempts",
+          "gapX",
+          "delta",
+          "verifies",
+          "log"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "ensure_captcha_ready",
+      "slug": "ensure_captcha_ready",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "确保极验控件就绪（短超时检查 + 必要时重载）",
+      "parentId": null,
+      "position": {
+        "x": 64,
+        "y": 290
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "playwrightPython",
+        "code": "import asyncio\n\nasync def run(ctx):\n    page = ctx.page\n    log = []\n\n    def has_btn():\n        return page.locator('.geetest_btn_click').count()\n\n    # 1) 短超时检查是否已有极验按钮\n    ready = False\n    try:\n        cnt = await asyncio.wait_for(has_btn(), timeout=4)\n    except Exception as e:\n        cnt = 0\n        log.append('count-err:' + str(e)[:50])\n    if cnt > 0:\n        try:\n            ready = await asyncio.wait_for(page.locator('.geetest_btn_click').first.is_visible(), timeout=4)\n        except Exception:\n            ready = False\n        log.append('initial cnt=%d ready=%s' % (cnt, ready))\n\n    # 2) 未就绪则重载一次（gt4.js 可能 502 失败）\n    if not ready:\n        try:\n            await asyncio.wait_for(page.goto('https://spiderapi.cn/captcha/geetest-v4/', wait_until='commit', timeout=20000), timeout=25)\n            log.append('reloaded')\n        except Exception as e:\n            log.append('reload-err:' + str(e)[:70])\n        await page.wait_for_timeout(3000)\n        try:\n            await asyncio.wait_for(page.locator('.geetest_btn_click').first.wait_for(state='visible', timeout=10000), timeout=15)\n            ready = True\n            log.append('ready-after-reload')\n        except Exception as e:\n            log.append('still-not-ready:' + str(e)[:60])\n\n    # 3) 若入口 tcaptcha 再次出现，抳一下\n    if not ready:\n        try:\n            if await asyncio.wait_for(page.locator('#tcaptcha_iframe_eo').count(), timeout=3) > 0:\n                fr = page.frame_locator('#tcaptcha_iframe_eo')\n                cb = fr.locator('#verifyCheckbox')\n                if await asyncio.wait_for(cb.count(), timeout=4) > 0:\n                    await cb.first.click(timeout=6000)\n                    log.append('tcap-clicked')\n                    await page.wait_for_timeout(4000)\n                    await page.locator('.geetest_btn_click').first.wait_for(state='visible', timeout=10000)\n                    ready = True\n                    log.append('ready-after-tcap')\n        except Exception as e:\n            log.append('tcap:' + str(e)[:60])\n\n    return {'ready': ready, 'hasUsername': (await page.locator('#username').count()) > 0,\n            'url': page.url, 'log': ' | '.join(log)}",
+        "args": [],
+        "declaredFields": [
+          "ready",
+          "hasUsername",
+          "log"
+        ],
+        "policy": {
+          "retryCount": 0,
+          "timeoutMs": 60000
+        }
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "wait_captcha_passed",
+      "slug": "wait_captcha_passed",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "等待极验显示“验证通过”并清除滑块遮挡",
+      "parentId": null,
+      "position": {
+        "x": 768,
+        "y": 500
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "playwrightPython",
+        "code": "async def run(ctx):\n    page = ctx.page\n\n    JS_STATE = \"\"\"() => {\n      const vis = (el) => {\n        if (!el) return false;\n        const r = el.getBoundingClientRect();\n        const cs = getComputedStyle(el);\n        return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05;\n      };\n      const g = (s) => document.querySelector(s);\n      const tip = g('.geetest_result_tips');\n      const holder = g('#gt-captcha');\n      return {winVisible: vis(g('.geetest_window')), sliderVisible: vis(g('.geetest_slider')),\n              tipVisible: vis(tip), tipClass: tip ? String(tip.className) : '',\n              passed: !!holder && (holder.innerText || '').indexOf('验证通过') >= 0};\n    }\"\"\"\n\n    # 1) 等极验面板完成收尾（提示“验证通过”且滑块不再遮挡提交按钮）\n    passed = False\n    waited = 0\n    for i in range(20):\n        st = await page.evaluate(JS_STATE)\n        if st['passed'] and not st['sliderVisible']:\n            passed = True\n            break\n        if st['passed'] and not st['winVisible']:\n            passed = True\n            break\n        await page.wait_for_timeout(500)\n        waited += 500\n\n    # 2) 仍被遮挡时，主动关闭验证浮层（点“验证通过”徽标或关闭按钮），再复查\n    if not passed:\n        try:\n            if await page.locator('.geetest_window').count() > 0 and await page.locator('.geetest_window').first.is_visible():\n                btn = page.locator('.geetest_close, .geetest_btn_close').first\n                if await btn.count() > 0:\n                    await btn.click(timeout=3000)\n                    await page.wait_for_timeout(800)\n        except Exception:\n            pass\n        st = await page.evaluate(JS_STATE)\n        passed = bool(st['passed'])\n\n    # 3) 确认提交按钮不再被极验浮层覆盖\n    blocker = await page.evaluate(\"\"\"() => {\n      const b = document.querySelector('#submit');\n      if (!b) return 'no-submit';\n      b.scrollIntoView({block: 'center'});\n      const r = b.getBoundingClientRect();\n      const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);\n      return el ? (el.tagName + '#' + (el.id || '') + '.' + String(el.className || '').slice(0, 40)) : 'none';\n    }\"\"\")\n\n    return {'passed': passed, 'waitedMs': waited, 'tip': st.get('tipClass'),\n            'winVisible': st.get('winVisible'), 'sliderVisible': st.get('sliderVisible'),\n            'submitHit': blocker, 'url': page.url}",
+        "args": [],
+        "declaredFields": [
+          "passed",
+          "waitedMs",
+          "submitHit",
+          "winVisible",
+          "sliderVisible"
+        ]
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    },
+    {
+      "id": "login_submit",
+      "slug": "login_submit",
+      "type": "code.script",
+      "packageDigest": null,
+      "label": "真实鼠标点击“立即登录”（拦截 geetest4/login 取结果）",
+      "parentId": null,
+      "position": {
+        "x": 1120,
+        "y": 500
+      },
+      "width": null,
+      "height": null,
+      "disabled": false,
+      "config": {
+        "runtime": "playwrightPython",
+        "code": "import asyncio, json, re\n\nasync def run(ctx):\n    page = ctx.page\n    recorded = []\n    dialogs = []\n    attempts = []\n\n    def on_dialog(d):\n        try:\n            dialogs.append({'type': d.type, 'message': d.message})\n        except Exception:\n            pass\n        try:\n            asyncio.ensure_future(d.accept())\n        except Exception:\n            pass\n\n    async def handle_route(route):\n        req = route.request\n        post = (req.post_data or '')[:300]\n        got = None\n        for i in range(2):\n            try:\n                resp = await route.fetch()\n                body = ''\n                try:\n                    body = await resp.text()\n                except Exception:\n                    pass\n                attempts.append({'i': i + 1, 'status': resp.status})\n                got = (resp, body)\n                if resp.status == 200 and '\"result\"' in body:\n                    break\n            except Exception as e:\n                attempts.append({'i': i + 1, 'err': str(e)[:80]})\n            await page.wait_for_timeout(1200)\n        if got:\n            resp, body = got\n            recorded.append({'status': resp.status, 'body': body[:400], 'post': post})\n            try:\n                await route.fulfill(status=resp.status, content_type='application/json', body=body)\n            except Exception as e:\n                recorded.append({'fulfillErr': str(e)[:90]})\n        else:\n            try:\n                await route.continue_()\n            except Exception:\n                pass\n\n    page.on('dialog', on_dialog)\n    await page.route('**/geetest4/login', handle_route)\n\n    try:\n        await page.locator('#submit').first.scroll_into_view_if_needed(timeout=3000)\n    except Exception:\n        pass\n    await page.wait_for_timeout(250)\n\n    box = await page.locator('#submit').first.bounding_box()\n    clicked = False\n    if box:\n        cx = box['x'] + box['width'] / 2\n        cy = box['y'] + box['height'] / 2\n        await page.mouse.move(cx - 70, cy + 20)\n        await page.wait_for_timeout(150)\n        await page.mouse.move(cx, cy, steps=12)\n        await page.wait_for_timeout(140)\n        await page.mouse.down()\n        await page.wait_for_timeout(80)\n        await page.mouse.up()\n        clicked = True\n\n    for _ in range(30):\n        await page.wait_for_timeout(300)\n        if recorded or dialogs:\n            break\n\n    body = recorded[0]['body'] if recorded else ''\n    status = recorded[0]['status'] if recorded else None\n    post_data = recorded[0]['post'] if recorded else ''\n\n    result = None\n    try:\n        j = json.loads(body)\n        result = j.get('result') or j.get('msg') or None\n    except Exception:\n        m = re.search(r'\"result\"\\s*:\\s*\"([^\"]+)\"', body or '')\n        result = m.group(1) if m else None\n\n    dlg_msg = dialogs[0]['message'] if dialogs else ''\n    success = (result == 'success') or ('登录成功' in dlg_msg)\n\n    try:\n        await page.unroute('**/geetest4/login', handle_route)\n    except Exception:\n        pass\n    try:\n        page.remove_listener('dialog', on_dialog)\n    except Exception:\n        pass\n\n    return {'success': bool(success), 'clicked': clicked, 'loginResult': result,\n            'apiStatus': status, 'apiResponse': (body or '')[:200],\n            'postedFields': post_data[:200], 'dialogMessage': dlg_msg,\n            'attempts': attempts[:4], 'url': page.url, 'title': await page.title()}",
+        "args": [],
+        "declaredFields": [
+          "success",
+          "clicked",
+          "loginResult",
+          "apiStatus",
+          "apiResponse",
+          "postedFields",
+          "dialogMessage"
+        ],
+        "policy": {
+          "retryCount": 0,
+          "timeoutMs": 60000
+        }
+      },
+      "policy": {
+        "timeoutMs": 30000,
+        "retryCount": 0,
+        "retryBackoffMs": 1000,
+        "onError": "fail",
+        "fallbackValue": null,
+        "jitterDelayMs": null
+      },
+      "outputSchemaOverride": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_start_open_page_out",
+      "source": "start",
+      "target": "open_page",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_open_page_read_tcap_count_out",
+      "source": "open_page",
+      "target": "read_tcap_count",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_read_tcap_count_bypass_entry_check_out",
+      "source": "read_tcap_count",
+      "target": "bypass_entry_check",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_fill_username_fill_password_out",
+      "source": "fill_username",
+      "target": "fill_password",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_click_start_captcha_wait_puzzle_out",
+      "source": "click_start_captcha",
+      "target": "wait_puzzle",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_puzzle_solve_and_drag_out",
+      "source": "wait_puzzle",
+      "target": "solve_and_drag",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_bypass_entry_check_ensure_captcha_ready_out",
+      "source": "bypass_entry_check",
+      "target": "ensure_captcha_ready",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_ensure_captcha_ready_fill_username_out",
+      "source": "ensure_captcha_ready",
+      "target": "fill_username",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_fill_password_click_start_captcha_out",
+      "source": "fill_password",
+      "target": "click_start_captcha",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_solve_and_drag_wait_captcha_passed_out",
+      "source": "solve_and_drag",
+      "target": "wait_captcha_passed",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    },
+    {
+      "id": "e_wait_captcha_passed_login_submit_out",
+      "source": "wait_captcha_passed",
+      "target": "login_submit",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "label": ""
+    }
+  ]
+}
