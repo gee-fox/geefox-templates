@@ -1,0 +1,9 @@
+{
+  "id": "template-1cd80fe1fdc571c87a4033b1fc70421de42267a43c2dce2384ca8d775f2a8361",
+  "title": "极验4.0滑块验证登录（spiderapi.cn）",
+  "description": "进入 spiderapi.cn 极验 4.0 Demo 页：自动通过入口 tcaptcha 复选框，填入 admin/admin123，识别并拖动极验滑块完成验证，最后点击立即登录并校验登录结果。",
+  "category": "other",
+  "author": "ZzzYanSong",
+  "version": "1.0.0",
+  "minimumGeeFoxVersion": "0.0.8"
+}
